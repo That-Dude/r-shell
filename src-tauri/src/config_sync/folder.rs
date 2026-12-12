@@ -4,9 +4,13 @@
 //! The files are the same encrypted files the WebDAV and S3 stores hold. The
 //! ETag is the SHA-256 of a file's contents, so a write conditioned on an ETag
 //! fails with `SYNC_STALE` when the file changed since it was read, the same
-//! contract as `If-Match` on a server. Writes go to a temporary file that is
-//! renamed over the target, so a reader (or the sync tool) never sees a
-//! half-written file.
+//! contract as `If-Match` on a server.
+//!
+//! Files are rewritten in place and flushed to disk. Writing a temporary file
+//! and renaming it over the target would be atomic, but sync tools that ignore
+//! temporary files (Synology Drive skips names starting with `.` or ending in
+//! `.tmp`) then miss the change entirely. A file caught half-written fails
+//! decryption and is retried on the next sync; it never reads as valid data.
 //!
 //! Unlike a server, a folder cannot stop two machines from writing at the same
 //! moment: a sync tool then keeps one version and a conflicted copy. Each
@@ -68,6 +72,18 @@ impl Folder {
     }
 }
 
+async fn write_in_place(path: &Path, body: &[u8]) -> std::io::Result<()> {
+    use tokio::io::AsyncWriteExt;
+    let mut file = tokio::fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .open(path)
+        .await?;
+    file.write_all(body).await?;
+    file.sync_all().await
+}
+
 #[async_trait::async_trait]
 impl ObjectStore for Folder {
     async fn read(&self, name: &str) -> Result<Option<RemoteFile>, String> {
@@ -96,17 +112,7 @@ impl ObjectStore for Folder {
         if !unchanged {
             return Err("SYNC_STALE".into());
         }
-        // Hidden from the sync tool's point of view until it is complete.
-        let temporary = self
-            .directory
-            .join(format!(".{name}.{}.tmp", super::model::random_id()));
-        let written = async {
-            tokio::fs::write(&temporary, body.as_bytes()).await?;
-            tokio::fs::rename(&temporary, &path).await
-        }
-        .await;
-        if written.is_err() {
-            let _ = tokio::fs::remove_file(&temporary).await;
+        if write_in_place(&path, body.as_bytes()).await.is_err() {
             return Err(FOLDER_ERROR.into());
         }
         Ok(())
@@ -150,7 +156,7 @@ mod tests {
     async fn probe_accepts_conditional_writes() {
         let (dir, folder) = folder();
         folder.probe().await.unwrap();
-        // The probe and its temporary files are gone.
+        // The probe is gone, and nothing else was left behind.
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
     }
 
@@ -179,6 +185,32 @@ mod tests {
         folder.delete("state").await.unwrap();
         folder.delete("state").await.unwrap();
         assert!(folder.read("state").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn rewrites_the_file_itself() {
+        // Sync tools that ignore temporary files must see the change as a
+        // write to the sync file, not a rename onto it.
+        let (dir, folder) = folder();
+        folder.write("state", "one".into(), None).await.unwrap();
+        let path = dir.path().join("state");
+        #[cfg(unix)]
+        let inode = {
+            use std::os::unix::fs::MetadataExt;
+            std::fs::metadata(&path).unwrap().ino()
+        };
+        let first = folder.read("state").await.unwrap().unwrap();
+        folder
+            .write("state", "two".into(), Some(&first.etag))
+            .await
+            .unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::MetadataExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().ino(), inode);
+        }
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "two");
     }
 
     #[tokio::test]
