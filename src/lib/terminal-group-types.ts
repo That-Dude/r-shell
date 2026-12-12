@@ -12,14 +12,16 @@ export type GridNode =
 export interface TerminalTab {
   id: string;
   name: string;
-  /** Tab type: 'terminal' for SSH PTY, 'file-browser' for SFTP/FTP, 'desktop' for RDP/VNC, 'editor' for remote file editing */
-  tabType?: 'terminal' | 'local-terminal' | 'file-browser' | 'desktop' | 'editor' | 'dashboard';
+  /** Tab type: 'terminal' for SSH PTY, 'file-browser' for SFTP/FTP, 'desktop' for RDP/VNC, 'web' for Web connections, 'editor' for remote file editing */
+  tabType?: 'terminal' | 'local-terminal' | 'file-browser' | 'desktop' | 'web' | 'editor' | 'dashboard';
   /** Saved dashboard identity; dashboard tabs do not own terminal sessions. */
   dashboardId?: string;
   protocol?: string;
   /** Display mode used by this desktop session, including unsaved connections. */
   rdpResolution?: string;
   rdpScalingMode?: DesktopScalingMode;
+  /** Web tabs: the page last shown, restored with the layout. */
+  webUrl?: string;
   host?: string;
   username?: string;
   originalConnectionId?: string;
@@ -75,6 +77,7 @@ export type TerminalGroupAction =
   | { type: 'ACKNOWLEDGE_TAB_OUTPUT'; tabId: string }
   | { type: 'UPDATE_TAB_STATUS'; tabId: string; status: TerminalTab['connectionStatus']; rdpResolution?: string; rdpScalingMode?: DesktopScalingMode }
   | { type: 'UPDATE_TAB_NAME'; tabId: string; name: string }
+  | { type: 'UPDATE_WEB_URL'; tabId: string; url: string }
   | { type: 'RECONNECT_TAB'; tabId: string }
   | { type: 'UPDATE_GRID_SIZES'; path: number[]; sizes: number[] }
   | { type: 'RESET_LAYOUT' }

@@ -30,6 +30,7 @@ fn registered_commands() -> BTreeSet<String> {
         "commands::",
         "config_sync::",
         "local_shell::",
+        "web_tabs::",
     ] {
         let mut rest = lib.as_str();
         while let Some(idx) = rest.find(prefix) {
@@ -200,6 +201,29 @@ fn file_viewer_does_not_grant_sensitive_or_font_mutation_commands() {
         assert!(
             !permissions.contains(forbidden),
             "the file-viewer popup must not be able to call `{forbidden}`"
+        );
+    }
+}
+
+/// Web tabs load remote pages as child webviews of the main window. They get
+/// no IPC access only because no capability opts remote origins in; a
+/// `remote` block anywhere would hand those pages the app's commands.
+#[test]
+fn no_capability_grants_remote_origins() {
+    for entry in fs::read_dir(manifest_dir().join("capabilities")).expect("capabilities dir") {
+        let path = entry.expect("capability entry").path();
+        let json = fs::read_to_string(&path).expect("capability file must be readable");
+        let value: serde_json::Value = serde_json::from_str(&json).expect("capability JSON");
+        assert!(
+            value.get("remote").is_none(),
+            "{} grants permissions to remote origins",
+            path.display()
+        );
+        assert_ne!(
+            value.get("local"),
+            Some(&serde_json::Value::Bool(false)),
+            "{} changes the local-only default",
+            path.display()
         );
     }
 }

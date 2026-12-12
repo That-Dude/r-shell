@@ -27,6 +27,7 @@ import type { DesktopScalingMode } from '../../lib/desktop-utils';
 import { PtyTerminal } from '../pty-terminal';
 import { FileBrowserView } from '../file-browser-view';
 import { DesktopViewer } from '../desktop-viewer';
+import { WebViewer } from '../web-viewer';
 import { createEditorTab } from '../../lib/editor-tabs';
 import { useEditorTabs } from '../../lib/editor-tabs-context';
 import { DashboardView } from '../dashboard-view';
@@ -113,6 +114,9 @@ function TerminalTabContent({ tab, themeKey, appearanceKey }: { tab: TerminalTab
   if (isLocal && isVisible && !localMounted) setLocalMounted(true);
   const handleShellName = useCallback((name: string) => {
     dispatch({ type: 'UPDATE_TAB_NAME', tabId: tab.id, name });
+  }, [dispatch, tab.id]);
+  const handleWebUrlChange = useCallback((url: string) => {
+    dispatch({ type: 'UPDATE_WEB_URL', tabId: tab.id, url });
   }, [dispatch, tab.id]);
   const isViewingTerminal = isVisible && isTerminal && tab.connectionStatus !== 'pending';
 
@@ -212,6 +216,20 @@ function TerminalTabContent({ tab, themeKey, appearanceKey }: { tab: TerminalTab
         isActive={isActive}
         onReconnect={handleReconnect}
         onDisconnected={() => handleConnectionStatusChange(tab.id, 'disconnected')}
+      />
+    );
+  } else if (tab.tabType === 'web') {
+    // Web tabs have no backend session: the viewer creates its web view the
+    // first time the tab is shown, so restored tabs stay cheap until then.
+    const profile = ConnectionStorageManager.getConnection(savedConnectionId);
+    content = (
+      <WebViewer
+        tabId={tab.id}
+        connectionName={tab.name}
+        url={tab.webUrl ?? profile?.url ?? ''}
+        profileId={profile ? savedConnectionId : null}
+        isVisible={isVisible}
+        onUrlChange={handleWebUrlChange}
       />
     );
   } else if (tab.tabType === 'file-browser') {

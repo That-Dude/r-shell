@@ -231,7 +231,8 @@
       "tunnelKeyPath": "Chave privada do túnel",
       "tunnelPassphrase": "Frase secreta do túnel (opcional)",
       "sudoPassword": "Senha do sudo (opcional)",
-      "notes": "Anotações"
+      "notes": "Anotações",
+      "url": "URL"
     },
     "placeholder": {
       "connectionName": "Meu servidor",
@@ -253,7 +254,8 @@
       "tunnelKeyPath": "~/.ssh/id_ed25519",
       "tunnelPassphrase": "Digite a frase secreta se a chave estiver criptografada",
       "sudoPassword": "Inserida no terminal quando solicitada",
-      "notes": "Informações que você quer ter à mão sobre este host"
+      "notes": "Informações que você quer ter à mão sobre este host",
+      "url": "https://grafana.example.com"
     },
     "authMethod": {
       "password": "Senha",
@@ -357,7 +359,7 @@
       "displayPlaceholder": "Automático se em branco"
     },
     "storedSecret": {
-      "saved": "O valor foi salvo e criptografado. Ele não será exibido.",
+      "saved": "Salvo e criptografado. Clique em Mostrar para ver.",
       "savedNotEncrypted": "O valor foi salvo sem criptografia porque o chaveiro do sistema estava indisponível. O aplicativo vai criptografá-lo na próxima inicialização em que o chaveiro estiver disponível.",
       "change": "Alterar",
       "changeNamed": "Alterar {{name}}",
@@ -369,7 +371,19 @@
       "newValue": "Digite o novo valor",
       "replacing": "Ao salvar, o novo valor substitui o atual. Cancele para manter o valor atual.",
       "replacingNotStored": "O salvamento de senhas está desativado nas configurações. O novo valor não será armazenado, e o valor salvo será mantido.",
-      "removing": "O valor anterior será excluído ao salvar."
+      "removing": "O valor anterior será excluído ao salvar.",
+      "show": "Mostrar",
+      "hide": "Ocultar",
+      "showNamed": "Mostrar {{name}}",
+      "hideNamed": "Ocultar {{name}}",
+      "revealFailed": "Não foi possível descriptografar o valor salvo. O chaveiro do sistema pode estar indisponível."
+    },
+    "web": {
+      "nameRequired": "Informe um nome para a conexão.",
+      "infoTitle": "Página da web",
+      "info": "Abre a página em uma aba com armazenamento de cookies próprio, para que os logins desta conexão fiquem separados das outras conexões. Janelas pop-up abrem no navegador padrão.",
+      "usernamePlaceholder": "root, admin, voce@example.com",
+      "autofillHint": "Opcional. Quando o formulário de login do site aparecer, o r-shell preenche este usuário e senha. Ele só os preenche no próprio endereço desta conexão e nunca envia o formulário por você."
     }
   },
   "settings": {
@@ -2758,6 +2772,48 @@
       "sessionToken": "Token de sessão (opcional)",
       "keepSecret": "Deixe a chave secreta em branco para manter as credenciais salvas. Para substituí-las, informe a nova chave e o token de sessão, se necessário.",
       "savedToken": "As credenciais salvas incluem um token de sessão. Ao informar uma nova chave secreta, informe também o token correspondente."
+    }
+  },
+  "webViewer": {
+    "back": "Voltar",
+    "forward": "Avançar",
+    "reload": "Recarregar",
+    "stop": "Parar carregamento",
+    "address": "Endereço",
+    "openInBrowser": "Abrir no navegador",
+    "cookiesNotSaved": "Logins não são salvos",
+    "cookiesNotSavedDesc": "Esta aba guarda cookies apenas na memória: os logins se perdem ao fechá-la. O armazenamento de cookies separado por conexão requer macOS 14 ou posterior, e conexões não salvas sempre usam apenas a memória.",
+    "actionFailed": "Falha na ação da página",
+    "openFailed": "Não foi possível abrir a página: {{error}}",
+    "retry": "Tentar novamente",
+    "paused": "A página fica oculta enquanto um menu, diálogo ou notificação está aberto.",
+    "loading": "Abrindo a página…",
+    "urlError": {
+      "empty": "Informe uma URL.",
+      "scheme": "Somente endereços http:// e https:// podem ser abertos.",
+      "invalid": "Este não é um endereço da web válido.",
+      "appOrigin": "Este endereço pertence ao próprio r-shell e não pode ser aberto."
+    },
+    "loadFailed": "Não foi possível carregar a página",
+    "cert": {
+      "title": "O certificado deste site não é confiável",
+      "titleChanged": "O certificado deste site mudou",
+      "explain": "{{host}} apresentou um certificado em que este computador não confia, como um autoassinado ou emitido por uma CA privada. Confira os detalhes abaixo antes de confiar nele.",
+      "explainChanged": "Você confiou em outro certificado para {{host}} antes. O certificado de um servidor pode mudar após a renovação, mas é exatamente assim que pareceria um invasor interceptando a conexão. Só confie se você esperava essa mudança.",
+      "host": "Servidor",
+      "subject": "Emitido para",
+      "issuer": "Emitido por",
+      "validFrom": "Válido a partir de",
+      "validUntil": "Válido até",
+      "names": "Válido para",
+      "fingerprint": "Impressão digital SHA-256",
+      "nameMismatch": "Este certificado não foi emitido para {{host}}.",
+      "advice": "A confiança vale apenas para este certificado específico neste servidor e porta. Se o servidor apresentar outro certificado depois, você será perguntado novamente.",
+      "trust": "Confiar neste certificado",
+      "trustFailed": "Não foi possível confiar no certificado",
+      "trusted": "Certificado confiável",
+      "trustedDesc": "Você escolheu confiar no certificado deste site (SHA-256 {{fingerprint}}). Clique para deixar de confiar.",
+      "forgotten": "O certificado de {{host}} não é mais confiável"
     }
   }
 }

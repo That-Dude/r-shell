@@ -230,7 +230,8 @@
       "tunnelKeyPath": "Tunnel Private Key",
       "tunnelPassphrase": "Tunnel Passphrase (optional)",
       "sudoPassword": "sudo password (optional)",
-      "notes": "Notes"
+      "notes": "Notes",
+      "url": "URL"
     },
     "placeholder": {
       "connectionName": "My Server",
@@ -252,7 +253,8 @@
       "tunnelKeyPath": "~/.ssh/id_ed25519",
       "tunnelPassphrase": "Enter passphrase if key is encrypted",
       "sudoPassword": "Typed into the terminal on request",
-      "notes": "Anything you want at hand for this host"
+      "notes": "Anything you want at hand for this host",
+      "url": "https://grafana.example.com"
     },
     "authMethod": {
       "password": "Password",
@@ -356,7 +358,7 @@
       "displayPlaceholder": "Auto-detected if blank"
     },
     "storedSecret": {
-      "saved": "Saved and encrypted. The value is never shown.",
+      "saved": "Saved and encrypted. Click Show to see it.",
       "savedNotEncrypted": "Saved, but not encrypted yet: the system keychain was unavailable. The app encrypts it the next time it starts with the keychain working.",
       "change": "Change",
       "changeNamed": "Change {{name}}",
@@ -368,7 +370,19 @@
       "newValue": "Type the new value",
       "replacing": "Replaces the saved value when you save. Cancel keeps the saved one.",
       "replacingNotStored": "Password saving is turned off in Settings: the new value is not stored, and the saved one stays.",
-      "removing": "The saved value will be deleted when you save."
+      "removing": "The saved value will be deleted when you save.",
+      "show": "Show",
+      "hide": "Hide",
+      "showNamed": "Show {{name}}",
+      "hideNamed": "Hide {{name}}",
+      "revealFailed": "Couldn't decrypt the saved value. The system keychain may be unavailable."
+    },
+    "web": {
+      "nameRequired": "Enter a connection name.",
+      "infoTitle": "Web page",
+      "info": "Opens the page in a tab with its own cookie storage, so logins on this connection stay separate from your other connections. Pop-up windows open in your default browser.",
+      "usernamePlaceholder": "root, admin, you@example.com",
+      "autofillHint": "Optional. When the site's login form appears, r-shell fills in this username and password. It only fills them on this connection's own address, and never submits the form for you."
     }
   },
   "settings": {
@@ -2711,6 +2725,48 @@
       "sessionToken": "Session token (optional)",
       "keepSecret": "Leave the secret key blank to keep the saved credentials. To rotate them, enter the new key and its session token if required.",
       "savedToken": "The saved credentials include a session token. Supply its replacement when entering a new secret key."
+    }
+  },
+  "webViewer": {
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "stop": "Stop loading",
+    "address": "Address",
+    "openInBrowser": "Open in browser",
+    "cookiesNotSaved": "Logins not saved",
+    "cookiesNotSavedDesc": "This tab keeps cookies in memory only: logins are lost when it closes. Separate cookie storage per connection needs macOS 14 or later, and unsaved connections always use memory only.",
+    "actionFailed": "Web page action failed",
+    "openFailed": "Couldn't open the page: {{error}}",
+    "retry": "Try again",
+    "paused": "The page is hidden while a menu, dialog or notification is open.",
+    "loading": "Opening the page…",
+    "urlError": {
+      "empty": "Enter a URL.",
+      "scheme": "Only http:// and https:// addresses can be opened.",
+      "invalid": "This isn't a valid web address.",
+      "appOrigin": "This address belongs to r-shell itself and can't be opened."
+    },
+    "loadFailed": "The page couldn't be loaded",
+    "cert": {
+      "title": "This site's certificate isn't trusted",
+      "titleChanged": "This site's certificate has changed",
+      "explain": "{{host}} presented a certificate that this computer doesn't trust, such as a self-signed one or one from a private CA. Check the details below before trusting it.",
+      "explainChanged": "You trusted a different certificate for {{host}} before. A server's certificate can change after renewal, but this is also what an attacker intercepting the connection would look like. Only trust it if you expected the change.",
+      "host": "Server",
+      "subject": "Issued to",
+      "issuer": "Issued by",
+      "validFrom": "Valid from",
+      "validUntil": "Valid until",
+      "names": "Valid for",
+      "fingerprint": "SHA-256 fingerprint",
+      "nameMismatch": "This certificate isn't issued for {{host}}.",
+      "advice": "Trusting applies only to this exact certificate on this server and port. If the server later shows a different certificate, you'll be asked again.",
+      "trust": "Trust this certificate",
+      "trustFailed": "Couldn't trust the certificate",
+      "trusted": "Trusted certificate",
+      "trustedDesc": "You chose to trust this site's certificate (SHA-256 {{fingerprint}}). Click to stop trusting it.",
+      "forgotten": "{{host}}'s certificate is no longer trusted"
     }
   }
 }

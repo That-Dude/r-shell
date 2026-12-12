@@ -232,7 +232,8 @@
       "tunnelKeyPath": "Klucz prywatny tunelu",
       "tunnelPassphrase": "Hasło klucza tunelu (opcjonalne)",
       "sudoPassword": "Hasło sudo (opcjonalne)",
-      "notes": "Notatki"
+      "notes": "Notatki",
+      "url": "Adres URL"
     },
     "placeholder": {
       "connectionName": "Mój serwer",
@@ -254,7 +255,8 @@
       "tunnelKeyPath": "~/.ssh/id_ed25519",
       "tunnelPassphrase": "Wpisz hasło, jeśli klucz jest zaszyfrowany",
       "sudoPassword": "Wpisywane do terminala na żądanie",
-      "notes": "Co chcesz mieć pod ręką dla tego hosta"
+      "notes": "Co chcesz mieć pod ręką dla tego hosta",
+      "url": "https://grafana.example.com"
     },
     "authMethod": {
       "password": "Hasło",
@@ -358,7 +360,7 @@
       "displayPlaceholder": "Automatycznie wykrywane, jeśli puste"
     },
     "storedSecret": {
-      "saved": "Zapisane i zaszyfrowane. Wartość nigdy nie jest pokazywana.",
+      "saved": "Zapisane i zaszyfrowane. Kliknij Pokaż, aby je zobaczyć.",
       "savedNotEncrypted": "Zapisane, ale jeszcze niezaszyfrowane: systemowy pęk kluczy był niedostępny. Aplikacja zaszyfruje je przy najbliższym starcie z działającym pękiem kluczy.",
       "change": "Zmień",
       "changeNamed": "Zmień: {{name}}",
@@ -370,7 +372,19 @@
       "newValue": "Wpisz nową wartość",
       "replacing": "Zastąpi zapisaną wartość po zapisaniu. Anuluj zachowuje zapisaną.",
       "replacingNotStored": "Zapisywanie haseł jest wyłączone w ustawieniach: nowa wartość nie zostanie zapisana, a zapisana pozostanie.",
-      "removing": "Zapisana wartość zostanie usunięta po zapisaniu."
+      "removing": "Zapisana wartość zostanie usunięta po zapisaniu.",
+      "show": "Pokaż",
+      "hide": "Ukryj",
+      "showNamed": "Pokaż: {{name}}",
+      "hideNamed": "Ukryj: {{name}}",
+      "revealFailed": "Nie udało się odszyfrować zapisanej wartości. Systemowy pęk kluczy może być niedostępny."
+    },
+    "web": {
+      "nameRequired": "Wpisz nazwę połączenia.",
+      "infoTitle": "Strona internetowa",
+      "info": "Otwiera stronę w karcie z osobnym magazynem plików cookie, dzięki czemu logowania w tym połączeniu są oddzielone od innych połączeń. Wyskakujące okna otwierają się w domyślnej przeglądarce.",
+      "usernamePlaceholder": "root, admin, ty@example.com",
+      "autofillHint": "Opcjonalne. Gdy pojawi się formularz logowania witryny, r-shell wpisze tę nazwę użytkownika i hasło. Wypełnia je tylko pod adresem tego połączenia i nigdy nie wysyła formularza za Ciebie."
     }
   },
   "settings": {
@@ -2793,6 +2807,48 @@
       "sessionToken": "Token sesji (opcjonalnie)",
       "keepSecret": "Pozostaw pole tajnego klucza puste, aby zachować zapisane dane. Aby je zmienić, podaj nowy klucz i ewentualny token sesji.",
       "savedToken": "Zapisane dane zawierają token sesji. Wprowadzając nowy tajny klucz, podaj odpowiedni nowy token."
+    }
+  },
+  "webViewer": {
+    "back": "Wstecz",
+    "forward": "Dalej",
+    "reload": "Odśwież",
+    "stop": "Zatrzymaj wczytywanie",
+    "address": "Adres",
+    "openInBrowser": "Otwórz w przeglądarce",
+    "cookiesNotSaved": "Logowania nie są zapisywane",
+    "cookiesNotSavedDesc": "Ta karta przechowuje pliki cookie tylko w pamięci: logowania znikają po jej zamknięciu. Osobny magazyn plików cookie dla każdego połączenia wymaga systemu macOS 14 lub nowszego, a niezapisane połączenia zawsze używają tylko pamięci.",
+    "actionFailed": "Działanie na stronie nie powiodło się",
+    "openFailed": "Nie udało się otworzyć strony: {{error}}",
+    "retry": "Spróbuj ponownie",
+    "paused": "Strona jest ukryta, gdy otwarte jest menu, okno dialogowe lub powiadomienie.",
+    "loading": "Otwieranie strony…",
+    "urlError": {
+      "empty": "Wpisz adres URL.",
+      "scheme": "Można otwierać tylko adresy http:// i https://.",
+      "invalid": "To nie jest prawidłowy adres internetowy.",
+      "appOrigin": "Ten adres należy do samego r-shell i nie można go otworzyć."
+    },
+    "loadFailed": "Nie udało się wczytać strony",
+    "cert": {
+      "title": "Certyfikat tej witryny nie jest zaufany",
+      "titleChanged": "Certyfikat tej witryny się zmienił",
+      "explain": "{{host}} przedstawił certyfikat, któremu ten komputer nie ufa, na przykład certyfikat z podpisem własnym lub wystawiony przez prywatny urząd certyfikacji. Sprawdź poniższe szczegóły, zanim go zaufasz.",
+      "explainChanged": "Wcześniej zaufano innemu certyfikatowi dla {{host}}. Certyfikat serwera może się zmienić po odnowieniu, ale tak samo wygląda przechwycenie połączenia przez atakującego. Zaufaj mu tylko wtedy, gdy spodziewasz się tej zmiany.",
+      "host": "Serwer",
+      "subject": "Wystawiony dla",
+      "issuer": "Wystawiony przez",
+      "validFrom": "Ważny od",
+      "validUntil": "Ważny do",
+      "names": "Ważny dla",
+      "fingerprint": "Odcisk SHA-256",
+      "nameMismatch": "Ten certyfikat nie został wystawiony dla {{host}}.",
+      "advice": "Zaufanie dotyczy tylko tego konkretnego certyfikatu na tym serwerze i porcie. Jeśli serwer przedstawi później inny certyfikat, zostaniesz zapytany ponownie.",
+      "trust": "Zaufaj temu certyfikatowi",
+      "trustFailed": "Nie udało się zaufać certyfikatowi",
+      "trusted": "Zaufany certyfikat",
+      "trustedDesc": "Zaufano certyfikatowi tej witryny (SHA-256 {{fingerprint}}). Kliknij, aby przestać mu ufać.",
+      "forgotten": "Certyfikat {{host}} nie jest już zaufany"
     }
   }
 }

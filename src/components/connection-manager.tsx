@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronRight, ChevronDown, Folder, FolderOpen, FolderSync, FolderLock, Monitor, MonitorUp, ScreenShare, Server, HardDrive, Plus, Pencil, Copy, Trash2, FolderPlus, FolderEdit, Zap, Clock, Search, X, ArrowUpRight, FileDown } from 'lucide-react';
+import { ChevronRight, ChevronDown, Folder, FolderOpen, FolderSync, FolderLock, Globe, Monitor, MonitorUp, ScreenShare, Server, HardDrive, Plus, Pencil, Copy, Trash2, FolderPlus, FolderEdit, Zap, Clock, Search, X, ArrowUpRight, FileDown } from 'lucide-react';
 import { Button } from './ui/button';
 import { currentPlatformIsMac } from '@/lib/keyboard-shortcut-model';
 import { Badge } from './ui/badge';
@@ -694,6 +694,8 @@ export function ConnectionManager({
         return <MonitorUp className="w-4 h-4 text-sky-600 dark:text-sky-400" />;
       case 'VNC':
         return <ScreenShare className="w-4 h-4 text-violet-600 dark:text-violet-400" />;
+      case 'Web':
+        return <Globe className="w-4 h-4 text-teal-600 dark:text-teal-400" />;
       case 'FTP':
         return <FolderSync className="w-4 h-4 text-amber-600 dark:text-amber-400" />;
       case 'SFTP':

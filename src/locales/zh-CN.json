@@ -230,7 +230,8 @@
       "tunnelKeyPath": "隧道私钥路径",
       "tunnelPassphrase": "隧道密钥密码（可选）",
       "sudoPassword": "sudo 密码（可选）",
-      "notes": "备注"
+      "notes": "备注",
+      "url": "网址"
     },
     "placeholder": {
       "connectionName": "我的服务器",
@@ -252,7 +253,8 @@
       "tunnelKeyPath": "~/.ssh/id_ed25519",
       "tunnelPassphrase": "密钥加密时输入密码",
       "sudoPassword": "按需输入到终端",
-      "notes": "此主机需要随手可用的信息"
+      "notes": "此主机需要随手可用的信息",
+      "url": "https://grafana.example.com"
     },
     "authMethod": {
       "password": "密码",
@@ -356,7 +358,7 @@
       "displayPlaceholder": "留空则自动检测"
     },
     "storedSecret": {
-      "saved": "已保存并加密。该值永远不会显示。",
+      "saved": "已保存并加密。点击“显示”可查看。",
       "savedNotEncrypted": "已保存，但尚未加密：系统钥匙串不可用。应用会在下次钥匙串可用时启动后对其加密。",
       "change": "更改",
       "changeNamed": "更改{{name}}",
@@ -368,7 +370,19 @@
       "newValue": "输入新值",
       "replacing": "保存后将替换已保存的值。取消则保留已保存的值。",
       "replacingNotStored": "已在设置中关闭密码保存：新值不会被保存，已保存的值保持不变。",
-      "removing": "保存后将删除已保存的值。"
+      "removing": "保存后将删除已保存的值。",
+      "show": "显示",
+      "hide": "隐藏",
+      "showNamed": "显示{{name}}",
+      "hideNamed": "隐藏{{name}}",
+      "revealFailed": "无法解密已保存的值，系统钥匙串可能不可用。"
+    },
+    "web": {
+      "nameRequired": "请输入连接名称。",
+      "infoTitle": "网页",
+      "info": "在标签页中打开网页，并使用独立的 Cookie 存储，因此此连接的登录状态与其他连接互不影响。弹出窗口将在默认浏览器中打开。",
+      "usernamePlaceholder": "root、admin、you@example.com",
+      "autofillHint": "可选。网站的登录表单出现时，r-shell 会填入此用户名和密码。只会在此连接自己的地址上填写，且不会替你提交表单。"
     }
   },
   "settings": {
@@ -2693,6 +2707,48 @@
       "sessionToken": "会话令牌（可选）",
       "keepSecret": "访问密钥留空即可沿用已保存的凭据。轮换时请填写新密钥，临时凭据还需填写配套的会话令牌。",
       "savedToken": "已保存的凭据包含会话令牌。填写新密钥时请同时填写相应的新令牌。"
+    }
+  },
+  "webViewer": {
+    "back": "后退",
+    "forward": "前进",
+    "reload": "重新加载",
+    "stop": "停止加载",
+    "address": "地址",
+    "openInBrowser": "在浏览器中打开",
+    "cookiesNotSaved": "不保存登录",
+    "cookiesNotSavedDesc": "此标签页仅在内存中保存 Cookie：关闭后登录状态将丢失。为每个连接使用独立的 Cookie 存储需要 macOS 14 或更高版本；未保存的连接始终只使用内存。",
+    "actionFailed": "网页操作失败",
+    "openFailed": "无法打开网页：{{error}}",
+    "retry": "重试",
+    "paused": "菜单、对话框或通知打开时，网页会暂时隐藏。",
+    "loading": "正在打开网页…",
+    "urlError": {
+      "empty": "请输入网址。",
+      "scheme": "只能打开 http:// 和 https:// 地址。",
+      "invalid": "这不是有效的网址。",
+      "appOrigin": "此地址属于 r-shell 本身，无法打开。"
+    },
+    "loadFailed": "无法加载网页",
+    "cert": {
+      "title": "此网站的证书不受信任",
+      "titleChanged": "此网站的证书已更改",
+      "explain": "{{host}} 提供的证书不受此电脑信任，例如自签名证书或私有 CA 签发的证书。信任前请核对下方详情。",
+      "explainChanged": "你之前为 {{host}} 信任了另一份证书。服务器续期后证书可能会变化，但攻击者拦截连接时也会出现这种情况。只有在你预期到此变化时才信任它。",
+      "host": "服务器",
+      "subject": "颁发给",
+      "issuer": "颁发者",
+      "validFrom": "生效时间",
+      "validUntil": "到期时间",
+      "names": "适用于",
+      "fingerprint": "SHA-256 指纹",
+      "nameMismatch": "此证书不是为 {{host}} 颁发的。",
+      "advice": "信任仅适用于此服务器和端口上的这一份证书。如果服务器之后提供了不同的证书，会再次询问你。",
+      "trust": "信任此证书",
+      "trustFailed": "无法信任此证书",
+      "trusted": "已信任的证书",
+      "trustedDesc": "你已选择信任此网站的证书（SHA-256 {{fingerprint}}）。点击可取消信任。",
+      "forgotten": "已不再信任 {{host}} 的证书"
     }
   }
 }

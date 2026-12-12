@@ -28,6 +28,18 @@ describe('portable configuration projection', () => {
     expect(() => assertLocalKeyBindings(restored)).not.toThrow();
   });
 
+  it('carries a Web connection with its address and login', () => {
+    const sealed = 'v1:nonce:ciphertext';
+    localStorage.setItem('r-shell-connections', JSON.stringify([{ ...conn(), protocol: 'Web', host: '192.168.10.10', port: 8006,
+      username: 'root', password: sealed, url: 'https://192.168.10.10:8006/' }]));
+    const records = captureConfig(readStorageImage(), true);
+    expect(records['connections/a']).toMatchObject({ protocol: 'Web', url: 'https://192.168.10.10:8006/', username: 'root' });
+    expect(records['credentials/connections/a']).toEqual({ values: { password: sealed } });
+    localStorage.clear();
+    const after = buildStorageImage(snapshot(records), readStorageImage(), true);
+    expect(JSON.parse(after['r-shell-connections']!)[0]).toMatchObject({ url: 'https://192.168.10.10:8006/', username: 'root', password: sealed });
+  });
+
   it('round trips the Brazilian Portuguese preference', () => {
     localStorage.setItem('r-shell-language', 'pt-BR');
     const records = captureConfig();

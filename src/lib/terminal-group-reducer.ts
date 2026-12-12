@@ -639,6 +639,21 @@ export function terminalGroupReducer(
       };
     }
 
+    case 'UPDATE_WEB_URL': {
+      const { tabId, url } = action;
+      const groupId = state.tabToGroupMap[tabId];
+      const group = groupId ? state.groups[groupId] : undefined;
+      const tabIndex = group?.tabs.findIndex((t) => t.id === tabId) ?? -1;
+      if (!group || tabIndex === -1 || group.tabs[tabIndex].webUrl === url) return state;
+
+      const newTabs = [...group.tabs];
+      newTabs[tabIndex] = { ...newTabs[tabIndex], webUrl: url };
+      return {
+        ...state,
+        groups: { ...state.groups, [groupId]: { ...group, tabs: newTabs } },
+      };
+    }
+
     case 'RECONNECT_TAB': {
       const { tabId } = action;
       const groupId = state.tabToGroupMap[tabId];

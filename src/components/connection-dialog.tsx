@@ -36,8 +36,10 @@ import {
   Terminal as TerminalIcon,
   Monitor,
   Waypoints,
+  Globe,
 } from 'lucide-react';
-import { getDefaultPort, getAuthMethods, getHiddenFields, isDesktopProtocol } from '@/lib/protocol-config';
+import { getDefaultPort, getAuthMethods, getHiddenFields, isDesktopProtocol, isWebProtocol } from '@/lib/protocol-config';
+import { normalizeWebUrl, webUrlErrorKey } from '@/lib/web-url';
 import { normalizeRdpScalingPreference, type DesktopScalingMode, type RdpScalingPreference } from '@/lib/desktop-utils';
 
 interface ConnectionDialogProps {
@@ -52,7 +54,7 @@ interface ConnectionDialogProps {
 export interface ConnectionConfig extends SshExtendedOptions {
   id?: string;
   name: string;
-  protocol: 'SSH' | 'Telnet' | 'Raw' | 'Serial' | 'SFTP' | 'FTP' | 'RDP' | 'VNC';
+  protocol: 'SSH' | 'Telnet' | 'Raw' | 'Serial' | 'SFTP' | 'FTP' | 'RDP' | 'VNC' | 'Web';
   host: string;
   port: number;
   username: string;
@@ -105,6 +107,9 @@ export interface ConnectionConfig extends SshExtendedOptions {
   // VNC specific
   vncColorDepth?: '24' | '16' | '8';
   vncPassword?: string;
+
+  // Web specific: the start page (host/port are derived from it on save)
+  url?: string;
 }
 
 /**
@@ -342,11 +347,19 @@ export function ConnectionDialog({
   const [_savedProfiles, setSavedProfiles] = useState<ConnectionProfile[]>([]);
   const [_showSaveProfile, setShowSaveProfile] = useState(false);
   const [saveAsConnection, setSaveAsConnection] = useState(true);
+  const [section, setSection] = useState('connection');
   const { t } = useTranslation();
   const [connectionFolder, setConnectionFolder] = useState('All Connections');
   const [availableFolders, setAvailableFolders] = useState<string[]>([]);
   const connectionIdRef = useRef<string | null>(null);
   const cancelRequestedRef = useRef(false);
+
+  function resetConnectionState() {
+    setIsConnecting(false);
+    setIsCancelling(false);
+    connectionIdRef.current = null;
+    cancelRequestedRef.current = false;
+  }
 
   // Reset connection state and load saved profiles when dialog opens/closes
   useEffect(() => {
@@ -444,6 +457,10 @@ export function ConnectionDialog({
         setRemovedSecrets((prev) => (removed ? [...prev, field] : prev.filter((f) => f !== field)))
       }
       savingDisabled={!isPasswordSavingAllowed()}
+      onReveal={() => {
+        const stored = previousSecrets[field] ?? '';
+        return isSealed(stored) ? openSecret(stored) : Promise.resolve(stored);
+      }}
     />
   );
 
@@ -500,17 +517,11 @@ export function ConnectionDialog({
     }
   };
 
-  function resetConnectionState() {
-    setIsConnecting(false);
-    setIsCancelling(false);
-    connectionIdRef.current = null;
-    cancelRequestedRef.current = false;
-  }
-
   /**
-   * UX contract for stored secrets: a saved password is NEVER shown back to
-   * the user. When editing a connection that has one, the field shows a fixed
-   * mask with Change / Remove while its value stays empty. An empty value on
+   * UX contract for stored secrets: a saved password is only shown when the
+   * user clicks Show (decrypted on demand, masked again after a while). When
+   * editing a connection that has one, the field shows a fixed mask with
+   * Show / Change / Remove while its value stays empty. An empty value on
    * save therefore means "keep whatever is stored" (unless removed); a typed
    * value means "replace". Returns the secret values ready for persistence — already
    * encrypted (sealed) so plaintext never reaches localStorage.
@@ -583,6 +594,52 @@ export function ConnectionDialog({
     // local bridge, so they must not be guessable (issue #138).
     const connectionId = editingConnection?.id || crypto.randomUUID();
     connectionIdRef.current = connectionId;
+
+    // Web: no credentials or session to establish — save the profile and let
+    // App.tsx open the tab (its web view loads the page).
+    if (isWebProtocol(config.protocol)) {
+      const web = normalizeWebUrl(config.url ?? '');
+      if (!config.name || !web.ok) {
+        notify.error(t('connectionDialog.toast.missingFields'), {
+          description: web.ok ? t('connectionDialog.web.nameRequired') : t(webUrlErrorKey(web.error)),
+        });
+        resetConnectionState();
+        return;
+      }
+      // The login filled into the site's form; the password is sealed like
+      // every other saved secret (blank field = keep the stored one).
+      let sealedWeb: SavedSecrets;
+      try {
+        sealedWeb = await resolveSecretsForSave();
+      } catch {
+        notify.error(t('connectionDialog.toast.credentialSyncFailed'));
+        resetConnectionState();
+        return;
+      }
+      const webConnection = {
+        name: config.name,
+        protocol: 'Web',
+        url: web.url,
+        host: web.host,
+        port: web.port,
+        username: config.username.trim(),
+        password: sealedWeb.password,
+        notes: config.notes,
+      };
+      if (editingConnection?.id) {
+        ConnectionStorageManager.updateConnection(editingConnection.id, {
+          ...webConnection,
+          lastConnected: new Date().toISOString(),
+        });
+      } else if (saveAsConnection) {
+        ConnectionStorageManager.saveConnectionWithId(connectionId, { ...webConnection, folder: connectionFolder });
+      }
+      onConnect({ ...config, url: web.url, host: web.host, port: web.port, id: connectionId });
+      onOpenChange(false);
+      if (!editingConnection) setConfig(defaultConfig);
+      resetConnectionState();
+      return;
+    }
 
     // Basic validation — anonymous FTP doesn't require a username
     // VNC also doesn't require a username
@@ -907,6 +964,35 @@ const handleCancelConnectionAttempt = async () => {
   const handleSave = async () => {
     if (!editingConnection?.id) return;
 
+    if (isWebProtocol(config.protocol)) {
+      const web = normalizeWebUrl(config.url ?? '');
+      if (!web.ok) {
+        notify.error(t(webUrlErrorKey(web.error)));
+        return;
+      }
+      let sealedWeb: SavedSecrets;
+      try {
+        sealedWeb = await resolveSecretsForSave();
+      } catch {
+        notify.error(t('connectionDialog.toast.credentialSyncFailed'));
+        return;
+      }
+      ConnectionStorageManager.updateConnection(editingConnection.id, {
+        name: config.name,
+        protocol: 'Web',
+        url: web.url,
+        host: web.host,
+        port: web.port,
+        username: config.username.trim(),
+        password: sealedWeb.password,
+        notes: config.notes,
+      });
+      await onSave?.({ ...config, url: web.url, host: web.host, port: web.port, id: editingConnection.id });
+      onOpenChange(false);
+      resetConnectionState();
+      return;
+    }
+
     // Encrypt secrets for persistence (blank field = keep stored value).
     let sealed: SavedSecrets;
     try {
@@ -968,6 +1054,10 @@ const handleCancelConnectionAttempt = async () => {
     resetConnectionState();
   };
 
+  // Shown under the URL field once something is typed.
+  const webUrlCheck = isWebProtocol(config.protocol) && config.url?.trim() ? normalizeWebUrl(config.url) : undefined;
+  const webUrlError = webUrlCheck && !webUrlCheck.ok ? webUrlCheck.error : undefined;
+
   const updateConfig = (updates: Partial<ConnectionConfig>) => {
     setConfig(prev => ({ ...prev, ...updates }));
   };
@@ -1002,7 +1092,7 @@ const handleCancelConnectionAttempt = async () => {
           </div>
         </DialogHeader>
 
-        <Tabs defaultValue="connection" className="min-h-0 flex-1 flex flex-col overflow-hidden">
+        <Tabs value={isWebProtocol(config.protocol) ? 'connection' : section} onValueChange={setSection} className="min-h-0 flex-1 flex flex-col overflow-hidden">
           <TabsList className="w-full shrink-0 justify-start rounded-none border-b border-border bg-sidebar/30 h-auto p-0 px-4 overflow-x-auto">
             <TabsTrigger
               value="connection"
@@ -1011,6 +1101,7 @@ const handleCancelConnectionAttempt = async () => {
               <Server className="h-3.5 w-3.5" />
               <span>{t('connectionDialog.tab.connection')}</span>
             </TabsTrigger>
+            {!isWebProtocol(config.protocol) && (<>
             <TabsTrigger
               value="authentication"
               className="flex-none items-center gap-2 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2.5 py-2.5 text-sm whitespace-nowrap"
@@ -1039,6 +1130,7 @@ const handleCancelConnectionAttempt = async () => {
               <TerminalIcon className="h-3.5 w-3.5" />
               <span>{t('connectionDialog.tab.advanced')}</span>
             </TabsTrigger>
+            </>)}
           </TabsList>
 
           <TabsContent value="connection" className="configuration-content min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 mt-0 bg-background/50">
@@ -1093,6 +1185,7 @@ const handleCancelConnectionAttempt = async () => {
                         <SelectItem value="FTP">FTP</SelectItem>
                         <SelectItem value="RDP">RDP</SelectItem>
                         <SelectItem value="VNC">VNC</SelectItem>
+                        <SelectItem value="Web">Web</SelectItem>
                         <SelectItem value="Telnet">Telnet</SelectItem>
                         <SelectItem value="Raw">Raw</SelectItem>
                         <SelectItem value="Serial">Serial</SelectItem>
@@ -1101,6 +1194,43 @@ const handleCancelConnectionAttempt = async () => {
                   </div>
                 </div>
 
+                {isWebProtocol(config.protocol) ? (
+                  <div className="space-y-2">
+                    <Label htmlFor="web-url">{t('connectionDialog.label.url')}</Label>
+                    <Input
+                      id="web-url"
+                      placeholder={t('connectionDialog.placeholder.url')}
+                      value={config.url ?? ''}
+                      onChange={(e) => updateConfig({ url: e.target.value })}
+                      aria-invalid={webUrlError ? true : undefined}
+                    />
+                    {webUrlError && (
+                      <p className="text-xs text-destructive">{t(webUrlErrorKey(webUrlError))}</p>
+                    )}
+                    <div className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="web-username">{t('connectionDialog.label.username')}</Label>
+                        <Input
+                          id="web-username"
+                          autoComplete="off"
+                          placeholder={t('connectionDialog.web.usernamePlaceholder')}
+                          value={config.username}
+                          onChange={(e) => updateConfig({ username: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="web-password">{t('connectionDialog.label.password')}</Label>
+                        {secretInput(
+                          'password',
+                          'web-password',
+                          t('connectionDialog.label.password'),
+                          t('connectionDialog.placeholder.password'),
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t('connectionDialog.web.autofillHint')}</p>
+                  </div>
+                ) : (
                 <div className="grid grid-cols-3 gap-4">
                   <div className="col-span-2 space-y-2">
                     <Label htmlFor="host">{t('connectionDialog.label.host')}</Label>
@@ -1121,9 +1251,10 @@ const handleCancelConnectionAttempt = async () => {
                     />
                   </div>
                 </div>
+                )}
 
-                {/* Username — hidden for VNC (VNC uses password-only auth) */}
-                {config.protocol !== 'VNC' && (
+                {/* Username — hidden for VNC (password-only) and Web (no login) */}
+                {config.protocol !== 'VNC' && !isWebProtocol(config.protocol) && (
                   <div className="space-y-2">
                     <Label htmlFor="username">{t('connectionDialog.label.username')}</Label>
                     <Input
@@ -1220,6 +1351,16 @@ const handleCancelConnectionAttempt = async () => {
                         ? t('connectionDialog.desktopInfo.rdp')
                         : t('connectionDialog.desktopInfo.vnc')}
                     </p>
+                  </div>
+                )}
+
+                {isWebProtocol(config.protocol) && (
+                  <div className="p-4 bg-muted rounded-lg">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Globe className="h-4 w-4" />
+                      <span className="font-medium">{t('connectionDialog.web.infoTitle')}</span>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{t('connectionDialog.web.info')}</p>
                   </div>
                 )}
 

@@ -5,7 +5,7 @@
  * and field visibility rules.
  */
 
-export type Protocol = 'SSH' | 'Telnet' | 'Raw' | 'Serial' | 'SFTP' | 'FTP' | 'RDP' | 'VNC';
+export type Protocol = 'SSH' | 'Telnet' | 'Raw' | 'Serial' | 'SFTP' | 'FTP' | 'RDP' | 'VNC' | 'Web';
 
 export type AuthMethod = 'password' | 'publickey' | 'auto' | 'keyboard-interactive' | 'anonymous';
 
@@ -18,6 +18,7 @@ const DEFAULT_PORTS: Record<Protocol, number> = {
   Serial: 0,
   RDP: 3389,
   VNC: 5900,
+  Web: 443,
 };
 
 const AUTH_METHODS: Record<Protocol, AuthMethod[]> = {
@@ -29,6 +30,7 @@ const AUTH_METHODS: Record<Protocol, AuthMethod[]> = {
   Serial: [],
   RDP: ['password'],
   VNC: ['password'],
+  Web: [],
 };
 
 /** SSH-specific fields that should be hidden for non-SSH protocols. */
@@ -67,4 +69,11 @@ export function getHiddenFields(protocol: Protocol): SshSpecificField[] {
  */
 export function isDesktopProtocol(protocol: Protocol): boolean {
   return protocol === 'RDP' || protocol === 'VNC';
+}
+
+/**
+ * Returns true for Web connections (a page in a native web view).
+ */
+export function isWebProtocol(protocol: string | undefined): boolean {
+  return protocol === 'Web';
 }

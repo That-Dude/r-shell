@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, Plus, Copy, RefreshCw, ArrowLeft, ArrowRight, XCircle, ArrowUp, ArrowDown, MoveRight, FolderSync, Terminal, Monitor, FileCode, MonitorOff, LayoutDashboard } from 'lucide-react';
+import { X, Plus, Copy, RefreshCw, ArrowLeft, ArrowRight, XCircle, ArrowUp, ArrowDown, MoveRight, FolderSync, Terminal, Monitor, FileCode, MonitorOff, LayoutDashboard, Globe } from 'lucide-react';
 import { isInteractiveTerminalTab, type TerminalTab, type SplitDirection } from '../../lib/terminal-group-types';
 import { isSshTerminalTab } from '../../lib/session-health';
 import { getTabDisplayName } from '../../lib/terminal-group-utils';
@@ -506,6 +506,8 @@ export function GroupTabBar({
                         <FolderSync className="h-3.5 w-3.5 shrink-0 text-yellow-500" />
                       ) : tab.tabType === 'desktop' ? (
                         <Monitor className="h-3.5 w-3.5 shrink-0 text-blue-500" />
+                      ) : tab.tabType === 'web' ? (
+                        <Globe className="h-3.5 w-3.5 shrink-0 text-teal-500" />
                       ) : tab.tabType === 'editor' ? (
                         <FileCode className="h-3.5 w-3.5 shrink-0 text-green-500" />
                       ) : (
@@ -707,6 +709,7 @@ export function GroupTabBar({
       {/* Floating drag ghost — rendered via portal-like fixed positioning */}
       {dragGhost && (
         <div
+          data-tab-drag-ghost
           className="fixed z-9999 pointer-events-none px-3 py-1.5 bg-background border border-primary rounded-md shadow-lg text-sm flex items-center gap-2"
           style={{
             left: dragGhost.x + 12,

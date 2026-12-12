@@ -15,6 +15,16 @@
     <string>pl</string>
     <string>pt-BR</string>
   </array>
+  <!-- Web connections show sites the user chose, including servers with
+       certificates the user trusted in r-shell (web_certs.rs). App Transport
+       Security would refuse those in web views even after the app accepts
+       the certificate, so it is relaxed for web content only; the app's own
+       network requests keep ATS. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+  </dict>
   <key>NSLocalNetworkUsageDescription</key>
   <string>R-Shell connects to SSH, file transfer, and remote desktop servers on your local network.</string>
 </dict>

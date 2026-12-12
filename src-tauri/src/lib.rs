@@ -28,6 +28,10 @@ mod ssh;
 mod ssh_config;
 mod update_sources;
 mod vnc_client;
+mod web_certs;
+mod web_tabs;
+#[cfg(target_os = "macos")]
+mod web_tabs_macos;
 mod websocket_server;
 mod x11;
 
@@ -362,6 +366,10 @@ pub fn run() {
                 if let Some(path) = rdp_cert_store_path {
                     crate::rdp::cert_store::set_store_path(path);
                 }
+                // Certificates the user trusted for Web tabs (web_certs.rs).
+                if let Ok(dir) = app.path().app_data_dir() {
+                    crate::web_certs::set_store_path(dir.join("web-trusted-certs.json"));
+                }
 
                 // Register native macOS menu and forward item events to the frontend
                 #[cfg(target_os = "macos")]
@@ -531,6 +539,7 @@ pub fn run() {
         .manage(quit_guard::QuitGuard::default())
         .manage(commands::PendingUpdate::default())
         .manage(config_sync::SyncService::default())
+        .manage(web_tabs::WebTabs::default())
         .invoke_handler(tauri::generate_handler![
             config_sync::config_sync_status,
             config_sync::config_sync_test,
@@ -624,6 +633,15 @@ pub fn run() {
             commands::desktop_resize,
             commands::rdp_open_native_window,
             commands::rdp_close_native_window,
+            web_tabs::web_open,
+            web_tabs::web_set_bounds,
+            web_tabs::web_set_visible,
+            web_tabs::web_navigate,
+            web_tabs::web_history,
+            web_tabs::web_close,
+            web_tabs::web_clear_profile,
+            web_tabs::web_trust_certificate,
+            web_tabs::web_forget_certificate,
             commands::update_menu_language,
             commands::get_system_locale,
             // App quit guard (dirty file-editor windows + active SSH sessions)

@@ -6,6 +6,24 @@ import { normalizeRdpScalingPreference, type DesktopScalingMode, type RdpScaling
  * Handles saving, loading, and managing SSH connections with hierarchical organization
  */
 import { SECRET_FIELDS, isSealed, withoutSecrets, type ConnectionSecrets } from './credential-crypto';
+import { invoke } from '@tauri-apps/api/core';
+
+/**
+ * Delete the cookie stores of removed Web connections (web_tabs.rs keys each
+ * store by connection id). Best effort: a failure only leaves stale cookies.
+ */
+function clearWebProfiles(removed: ConnectionData[]): void {
+  for (const connection of removed) {
+    if (connection.protocol !== 'Web') continue;
+    try {
+      void invoke('web_clear_profile', { profileId: connection.id }).catch((error: unknown) => {
+        console.warn('Failed to clear web cookie store:', error);
+      });
+    } catch {
+      // No Tauri runtime (tests).
+    }
+  }
+}
 
 /**
  * X11 forwarding options for an SSH connection. Mirrors the Rust-side
@@ -73,6 +91,8 @@ export interface ConnectionData extends SshExtendedOptions {
   rdpLastScalingMode?: DesktopScalingMode;
   // VNC-specific
   vncColorDepth?: string;
+  /** Web connections: the start page. `host`/`port` are derived from it. */
+  url?: string;
   vncPassword?: string;
   // SSH-specific advanced options
   compression?: boolean;
@@ -97,8 +117,8 @@ export interface ConnectionFolder {
 export function connectionHasCredentials(data: ConnectionData): boolean {
   const authMethod = data.authMethod || 'password';
 
-  // Desktop protocols connect without stored credentials.
-  if (data.protocol === 'RDP' || data.protocol === 'VNC') {
+  // Desktop and Web protocols connect without stored credentials.
+  if (data.protocol === 'RDP' || data.protocol === 'VNC' || data.protocol === 'Web') {
     return true;
   }
 
@@ -560,6 +580,7 @@ export class ConnectionStorageManager {
     if (filtered.length === connections.length) return false;
 
     persistConnections(filtered);
+    clearWebProfiles(connections.filter(c => c.id === id));
     return true;
   }
 
@@ -773,6 +794,7 @@ export class ConnectionStorageManager {
 
     writeStoredArray(FOLDERS_STORAGE_KEY, filteredFolders);
     persistConnections(filteredConnections);
+    clearWebProfiles(connections.filter(c => !filteredConnections.includes(c)));
 
     return true;
   }
@@ -1019,7 +1041,7 @@ export interface ActiveConnectionState {
   connectionId: string;
   order: number;
   originalConnectionId?: string; // For duplicated tabs, reference to the original connection
-  tabType?: 'terminal' | 'file-browser' | 'desktop' | 'editor'; // Tab type for SFTP/FTP, RDP/VNC, SSH, or remote file editing
+  tabType?: 'terminal' | 'file-browser' | 'desktop' | 'web' | 'editor'; // Tab type for SFTP/FTP, RDP/VNC, Web, SSH, or remote file editing
   protocol?: string; // Protocol used (SSH, SFTP, FTP)
 }
 

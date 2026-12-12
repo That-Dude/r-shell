@@ -36,7 +36,8 @@ import { beginConnect, endConnect, nextDuplicateId } from './lib/connect-guard';
 import { ConnectionProfileManager } from './lib/connection-profiles';
 import { openConnectionSecrets, sealLegacySecrets, sealSecret, isLegacyPlaintext, CONNECT_SECRET_FIELDS, SECRET_FIELDS } from './lib/credential-crypto';
 import type { DetachedSession } from './components/connection-manager';
-import { isDesktopProtocol } from './lib/protocol-config';
+import { isDesktopProtocol, isWebProtocol } from './lib/protocol-config';
+import { createWebTab } from './lib/web-tab';
 import { buildSftpConnectRequest, buildSshConnectRequest, getConnectionTimeoutSetting } from './lib/ssh-connect-request';
 import { sshConnect } from '@/lib/ssh-connect';
 import { sftpConnect, cancelSshConnect, sshRouteTimeoutMs, SshConnectionError } from '@/lib/ssh-auth-flow';
@@ -401,6 +402,11 @@ function AppContent() {
       void closeLocalShell(tab.id).catch(error => notify.error(t('localShell.closeFailed'), { description: String(error) }));
       return;
     }
+    if (tab.tabType === 'web') {
+      // The tab's native web view; its cookie store stays for the next visit.
+      void invoke('web_close', { tabId: tab.id }).catch(() => {});
+      return;
+    }
     if (tab.tabType === 'desktop') {
       // Desktop sessions are established by desktop_connect and live in their
       // own backend map, not with the PTY/SSH connections.
@@ -653,6 +659,12 @@ function AppContent() {
     const markFailed = () => {
       setFailedPendingTabIds(prev => new Set(prev).add(tab.id));
     };
+
+    if (tab.tabType === 'web') {
+      // Nothing to reconnect: the viewer reopens the last page when shown.
+      dispatch({ type: 'UPDATE_TAB_STATUS', tabId: tab.id, status: 'connected' });
+      return true;
+    }
 
     const connectionIdToLoad = tab.originalConnectionId || tab.id;
     const connectionData = ConnectionStorageManager.getConnection(connectionIdToLoad);
@@ -987,6 +999,22 @@ function AppContent() {
       // A fresh session ID guarantees a new TCP connection with the latest config.
       const sessionId = nextDuplicateId(connection.id);
 
+      if (isWebProtocol(connectionData.protocol)) {
+        dispatch({
+          type: 'ADD_TAB',
+          groupId: state.activeGroupId,
+          tab: createWebTab({
+            id: sessionId,
+            name: connectionData.name,
+            url: connectionData.url ?? '',
+            host: connectionData.host,
+            originalConnectionId: connection.id,
+          }),
+        });
+        ConnectionStorageManager.updateLastConnected(connection.id);
+        return;
+      }
+
       if (isFileBrowser) {
         // SFTP/FTP connect flow
         const newTab: TerminalTab = {
@@ -1289,6 +1317,13 @@ function AppContent() {
     const tabToReconnect = allTabs.find(tab => tab.id === tabId);
     if (!tabToReconnect || tabToReconnect.tabType === 'dashboard') {
       clearReconnectRetry(tabId);
+      return;
+    }
+
+    if (tabToReconnect.tabType === 'web') {
+      // A web tab has no session to re-establish: reconnect reloads the page.
+      clearReconnectRetry(tabId);
+      void invoke('web_history', { tabId, action: 'reload' }).catch(() => {});
       return;
     }
 
@@ -1736,6 +1771,13 @@ function AppContent() {
             description: error instanceof Error ? error.message : String(error),
           });
         }
+      } else if (isWebProtocol(config.protocol)) {
+        // Web: point the open tab at the (possibly edited) start page.
+        dispatch({ type: 'UPDATE_TAB_STATUS', tabId, status: 'connected' });
+        if (config.url) {
+          dispatch({ type: 'UPDATE_WEB_URL', tabId, url: config.url });
+          void invoke('web_navigate', { tabId, url: config.url }).catch(() => {});
+        }
       } else if (isDesktop) {
         // RDP/VNC reconnect flow
         try {
@@ -1758,7 +1800,14 @@ function AppContent() {
         dispatch({ type: 'RECONNECT_TAB', tabId });
       }
     } else {
-      if (isDesktop) {
+      if (isWebProtocol(config.protocol)) {
+        dispatch({
+          type: 'ADD_TAB',
+          groupId: state.activeGroupId,
+          tab: createWebTab({ id: tabId, name: config.name, url: config.url ?? '', host: config.host }),
+        });
+        if (config.id) ConnectionStorageManager.updateLastConnected(config.id);
+      } else if (isDesktop) {
         // For RDP/VNC: create desktop tab and connect
         const newTab: TerminalTab = {
           id: tabId,
@@ -1987,7 +2036,25 @@ function AppContent() {
       const isFileBrowser = isSftp || isFtp;
       const isDesktop = isDesktopProtocol(config.protocol);
 
-      if (isDesktop) {
+      if (isWebProtocol(config.protocol)) {
+        if (!pendingTab) {
+          dispatch({
+            type: 'ADD_TAB',
+            groupId: state.activeGroupId,
+            tab: createWebTab({
+              id: sessionId,
+              name: config.name,
+              url: config.url ?? '',
+              host: config.host,
+              originalConnectionId: config.id,
+            }),
+          });
+        } else {
+          dispatch({ type: 'UPDATE_TAB_NAME', tabId: sessionId, name: config.name });
+          dispatch({ type: 'UPDATE_TAB_STATUS', tabId: sessionId, status: 'connected' });
+        }
+        ConnectionStorageManager.updateLastConnected(config.id);
+      } else if (isDesktop) {
         if (!pendingTab) {
           const newTab: TerminalTab = {
             id: sessionId,
@@ -2161,9 +2228,9 @@ function AppContent() {
       return;
     }
 
-    if (isFileBrowser || isDesktop) {
-      // Route through handleConnectionDialogConnect which handles SFTP/FTP
-      // and RDP/VNC (desktop tab + desktop_connect)
+    if (isFileBrowser || isDesktop || isWebProtocol(connectionData.protocol)) {
+      // Route through handleConnectionDialogConnect which handles SFTP/FTP,
+      // RDP/VNC (desktop tab + desktop_connect) and Web (web tab)
       const config: ConnectionConfig = toConnectionConfig(connectionData);
       await handleConnectionDialogConnect(config);
       notify.success(t('app.quickConnected'), {
@@ -2242,7 +2309,7 @@ function AppContent() {
   // Desktop tabs (RDP/VNC) also don't need right sidebar or bottom panel
   const isDesktopTab = activeTab?.tabType === 'desktop';
   // Keep the file list available while editing so users can open the next file.
-  const hideExtraPanels = activeTab?.tabType === 'local-terminal' || isFileBrowserTab || isDesktopTab || activeTab?.tabType === 'dashboard'
+  const hideExtraPanels = activeTab?.tabType === 'local-terminal' || isFileBrowserTab || isDesktopTab || activeTab?.tabType === 'dashboard' || activeTab?.tabType === 'web'
     || activeConnection?.protocol === 'SFTP' || activeConnection?.protocol === 'FTP';
   const showRightSidebar = layout.rightSidebarVisible && hasAnyTabs && !hideExtraPanels;
 

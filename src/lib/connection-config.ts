@@ -35,6 +35,7 @@ export function toConnectionConfig(data: ConnectionData): ConnectionConfig {
     rdpScalingMode: data.rdpScalingMode,
     rdpLastScalingMode: data.rdpLastScalingMode,
     vncColorDepth: data.vncColorDepth as ConnectionConfig['vncColorDepth'],
+    url: data.url,
     proxyType: data.proxyType ?? 'none',
     proxyHost: data.proxyHost,
     proxyPort: data.proxyPort ?? 8080,

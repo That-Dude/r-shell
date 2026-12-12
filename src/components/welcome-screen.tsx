@@ -169,7 +169,7 @@ export function WelcomeScreen({ onNewConnection, onNewLocalTerminal, onOpenSetti
         <footer className="mt-10 flex flex-wrap items-center justify-between gap-4 border-t border-border pt-5 text-[11px] text-muted-foreground">
           <div className="flex flex-wrap items-center gap-3" aria-label={t('welcome.supportedProtocols')}>
             <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            {['SSH', 'SFTP', 'FTP', 'FTPS', 'RDP', 'VNC'].map(protocol => <span key={protocol} className="font-mono">{protocol}</span>)}
+            {['SSH', 'SFTP', 'FTP', 'FTPS', 'RDP', 'VNC', 'Web'].map(protocol => <span key={protocol} className="font-mono">{protocol}</span>)}
           </div>
           <button type="button" onClick={onOpenSettings} className="flex items-center gap-1.5 rounded text-xs transition-colors hover:text-foreground">
             <LayoutGrid className="size-3.5" aria-hidden="true" />{t('welcome.makeItYours')}<ArrowRight className="size-3" aria-hidden="true" />

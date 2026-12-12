@@ -20,6 +20,7 @@ tauri-build = { version = "2.1", features = [] }
 [dependencies]
 tauri = { version = "2.1", features = ["unstable"] }
 tauri-plugin-opener = "2"
+sha2 = "0.10"
 tauri-plugin-updater = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
@@ -94,6 +95,9 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", features = ["NSEvent"] }
 objc2-foundation = "0.3"
 block2 = "0.6"
+objc2-web-kit = "0.3"
+security-framework = "3"
+core-foundation = "0.10"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

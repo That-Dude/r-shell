@@ -1,14 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AlertTriangle, Lock } from 'lucide-react';
+import { AlertTriangle, Eye, EyeOff, Lock } from 'lucide-react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { PasswordInput } from './ui/password-input';
 import { cn } from './ui/utils';
 
-// Same mask for every stored secret: the form never decrypts the value, and
-// its length is not something to give away.
+// Same mask for every stored secret: the form only decrypts the value when
+// the user asks to see it, and its length is not something to give away.
 export const MASK = '••••••••';
+
+/** How long a revealed secret stays visible before it is masked again. */
+export const REVEAL_MS = 30_000;
 
 interface StoredSecretInputProps {
   id: string;
@@ -29,12 +32,15 @@ interface StoredSecretInputProps {
   onRemovedChange: (removed: boolean) => void;
   /** Password saving is off in Settings: a replacement is used, not stored. */
   savingDisabled: boolean;
+  /** Decrypt the stored value, for the Show button. Without it, no Show. */
+  onReveal?: () => Promise<string>;
 }
 
 /**
  * Secret field of a saved connection. Without a stored value it is a plain
  * password input. With one it shows a fixed mask and a "Saved" state, and
- * the value can be replaced (Change / Cancel) or deleted (Remove / Undo).
+ * the value can be shown on request (Show / Hide, masked again after
+ * REVEAL_MS), replaced (Change / Cancel) or deleted (Remove / Undo).
  * A blank value still means "keep the stored one".
  */
 export function StoredSecretInput({
@@ -48,12 +54,37 @@ export function StoredSecretInput({
   removed,
   onRemovedChange,
   savingDisabled,
+  onReveal,
 }: StoredSecretInputProps) {
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
+  /** The decrypted value while shown; null while masked. */
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState(false);
+  const [revealFailed, setRevealFailed] = useState(false);
   // The action buttons swap out on every click; this one takes the focus next.
   const [focusNext, setFocusNext] = useState<'change' | 'undo' | null>(null);
   const stateId = `${id}-state`;
+
+  // Mask a shown value again after a while.
+  useEffect(() => {
+    if (revealed === null) return;
+    const timer = window.setTimeout(() => setRevealed(null), REVEAL_MS);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
+
+  const reveal = async () => {
+    if (!onReveal) return;
+    setRevealing(true);
+    setRevealFailed(false);
+    try {
+      setRevealed(await onReveal());
+    } catch {
+      setRevealFailed(true);
+    } finally {
+      setRevealing(false);
+    }
+  };
 
   if (!saved) {
     return (
@@ -103,16 +134,23 @@ export function StoredSecretInput({
     <div className="space-y-1">
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Input id={id} readOnly value="" aria-describedby={stateId} className="bg-muted/50" />
-          <span
-            aria-hidden="true"
-            className={cn(
-              'pointer-events-none absolute inset-y-0 left-3 flex items-center tracking-widest',
-              removed && 'text-muted-foreground line-through',
-            )}
-          >
-            {MASK}
-          </span>
+          {revealed !== null && !removed ? (
+            <Input id={id} readOnly value={revealed} aria-describedby={stateId}
+              className="bg-muted/50 font-mono" onFocus={(e) => e.currentTarget.select()} />
+          ) : (
+            <>
+              <Input id={id} readOnly value="" aria-describedby={stateId} className="bg-muted/50" />
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none absolute inset-y-0 left-3 flex items-center tracking-widest',
+                  removed && 'text-muted-foreground line-through',
+                )}
+              >
+                {MASK}
+              </span>
+            </>
+          )}
         </div>
         {removed ? (
           <Button
@@ -130,13 +168,29 @@ export function StoredSecretInput({
           </Button>
         ) : (
           <>
+            {onReveal && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                disabled={revealing}
+                title={revealed !== null ? t('connectionDialog.storedSecret.hide') : t('connectionDialog.storedSecret.show')}
+                aria-label={revealed !== null
+                  ? t('connectionDialog.storedSecret.hideNamed', { name: label })
+                  : t('connectionDialog.storedSecret.showNamed', { name: label })}
+                aria-pressed={revealed !== null}
+                onClick={() => { if (revealed !== null) setRevealed(null); else void reveal(); }}
+              >
+                {revealed !== null ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </Button>
+            )}
             <Button
               type="button"
               variant="outline"
               aria-label={t('connectionDialog.storedSecret.changeNamed', { name: label })}
               aria-describedby={stateId}
               autoFocus={focusNext === 'change'}
-              onClick={() => setEditing(true)}
+              onClick={() => { setRevealed(null); setEditing(true); }}
             >
               {t('connectionDialog.storedSecret.change')}
             </Button>
@@ -146,6 +200,7 @@ export function StoredSecretInput({
               aria-label={t('connectionDialog.storedSecret.removeNamed', { name: label })}
               aria-describedby={stateId}
               onClick={() => {
+                setRevealed(null);
                 onChange('');
                 onRemovedChange(true);
                 setFocusNext('undo');
@@ -156,6 +211,9 @@ export function StoredSecretInput({
           </>
         )}
       </div>
+      {revealFailed && (
+        <p className="text-xs text-destructive">{t('connectionDialog.storedSecret.revealFailed')}</p>
+      )}
       {removed ? (
         <p id={stateId} className="text-xs text-destructive">
           {t('connectionDialog.storedSecret.removing')}

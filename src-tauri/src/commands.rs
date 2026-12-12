@@ -5606,7 +5606,7 @@ pub struct UpdateContext {
 /// Parse the macOS major version via `sw_vers -productVersion` (e.g. "26.1"
 /// → 26). Cheap enough to call per settings-modal open; None off-macOS.
 #[cfg(target_os = "macos")]
-fn macos_major_version() -> Option<u32> {
+pub(crate) fn macos_major_version() -> Option<u32> {
     let output = std::process::Command::new("sw_vers")
         .arg("-productVersion")
         .output()
@@ -5616,7 +5616,7 @@ fn macos_major_version() -> Option<u32> {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn macos_major_version() -> Option<u32> {
+pub(crate) fn macos_major_version() -> Option<u32> {
     None
 }
 
