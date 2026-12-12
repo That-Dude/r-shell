@@ -21,7 +21,9 @@ const CONNECTION_FIELDS = ['name', 'host', 'port', 'username', 'protocol', 'auth
   'managedKeyId', 'tunnelManagedKeyId', 'tags', 'description', 'notes', 'profileId', 'compression', 'keepAlive', 'keepAliveInterval',
   'serverAliveCountMax', 'ftpsEnabled', 'ftpsVerifyCert', 'proxyType', 'proxyHost', 'proxyPort',
   'proxyUsername', 'tunnelEnabled', 'tunnelHost', 'tunnelPort', 'tunnelUsername', 'tunnelAuthMethod',
-  'domain', 'rdpResolution', 'rdpScalingMode', 'vncColorDepth', 'url', 'sortOrder', 'identitiesOnly', 'connectTimeout', 'requireKnownHostKey'] as const;
+  'domain', 'rdpResolution', 'rdpScalingMode', 'vncColorDepth', 'url', 'sortOrder', 'identitiesOnly', 'connectTimeout', 'requireKnownHostKey',
+  'portForwards'] as const;
+const FORWARD_FIELDS = ['id', 'bindAddress', 'bindPort', 'targetHost', 'targetPort', 'enabled'] as const;
 const HOP_FIELDS = ['host', 'port', 'username', 'authMethod', 'managedKeyId', 'identitiesOnly', 'connectTimeout',
   'requireKnownHostKey', 'compression', 'keepAlive', 'keepAliveInterval', 'serverAliveCountMax'] as const;
 const DEVICE_FIELDS = ['privateKey', 'privateKeyPath', 'identityFiles', 'identityAgent', 'tunnelKeyPath', 'sshConfigSource', 'x11'] as const;
@@ -80,6 +82,18 @@ function keyFlags(value: unknown): KeyFlags {
   return flags as KeyFlags;
 }
 const anyFlag = (flags: KeyFlags) => flags.target || flags.tunnel || flags.hops.some(Boolean);
+/** A saved local port forward: every field present and both ports valid. */
+function portForward(row: Row): Row {
+  allowed(row, FORWARD_FIELDS);
+  const port = (v: unknown) => {
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > 65535) throw new Error('SYNC_INVALID_DATA');
+    return v;
+  };
+  if (typeof row.enabled !== 'boolean') throw new Error('SYNC_INVALID_DATA');
+  return { id: id(row.id), bindAddress: text(row.bindAddress), bindPort: port(row.bindPort),
+    targetHost: text(row.targetHost), targetPort: port(row.targetPort), enabled: row.enabled };
+}
+
 function connection(row: Row, hop = false): Row {
   const result = pick(row, hop ? HOP_FIELDS : CONNECTION_FIELDS);
   for (const [key, value] of Object.entries(result)) {
@@ -91,6 +105,8 @@ function connection(row: Row, hop = false): Row {
       if (typeof value !== 'string' || !/^SHA256:[A-Za-z0-9+/]{43}$/.test(value)) throw new Error('SYNC_INVALID_DATA');
     } else if (key === 'tags') {
       if (!Array.isArray(value) || !value.every(v => typeof v === 'string')) throw new Error('SYNC_INVALID_DATA');
+    } else if (key === 'portForwards') {
+      result.portForwards = array(value).map(portForward);
     } else text(value);
   }
   text(result.host); text(result.username);

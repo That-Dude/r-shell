@@ -186,7 +186,8 @@
       "auth": "Autenticação",
       "proxy": "Proxy",
       "advanced": "Avançado",
-      "tunnel": "Túnel"
+      "tunnel": "Túnel",
+      "forwarding": "Encaminhamento"
     },
     "section": {
       "basicSettings": "Configuração da conexão",
@@ -1949,7 +1950,7 @@
   },
   "portForwarding": {
     "title": "Encaminhamento de portas",
-    "noProxies": "Nenhum proxy SOCKS em execução",
+    "noProxies": "Nenhum proxy ou encaminhamento em execução",
     "newProxy": "Novo proxy SOCKS",
     "bindAddress": "Endereço de escuta",
     "bindPort": "Porta",
@@ -1961,7 +1962,30 @@
     "stopFailed": "Falha ao parar proxy",
     "noConnection": "Nenhuma conexão ativa",
     "invalidPort": "Número de porta inválido",
-    "alreadyRunning": "Já existe um proxy nesta porta para esta conexão"
+    "alreadyRunning": "Já existe um proxy nesta porta para esta conexão",
+    "localForward": "Encaminhamento de porta local",
+    "socksProxy": "Proxy SOCKS",
+    "forwardFailed": "Não foi possível iniciar o encaminhamento {{address}}:{{port}} → {{host}}:{{targetPort}}",
+    "editor": {
+      "title": "Encaminhamento de portas",
+      "description": "Enquanto esta conexão estiver aberta, cada porta local leva ao seu destino pelo servidor SSH, como ssh -L.",
+      "empty": "Nenhum encaminhamento de porta ainda.",
+      "add": "Adicionar encaminhamento",
+      "remove": "Remover encaminhamento {{row}}",
+      "enabled": "Iniciar o encaminhamento {{row}} quando a conexão abrir",
+      "onConnect": "Inicia quando a conexão abre",
+      "off": "Desligado",
+      "localAddress": "Endereço local",
+      "localPort": "Porta local",
+      "destinationHost": "Host de destino",
+      "destinationPort": "Porta de destino",
+      "localAddressRow": "Endereço local do encaminhamento {{row}}",
+      "localPortRow": "Porta local do encaminhamento {{row}}",
+      "destinationHostRow": "Host de destino do encaminhamento {{row}}",
+      "destinationPortRow": "Porta de destino do encaminhamento {{row}}",
+      "duplicate": "Outro encaminhamento já usa este endereço e porta locais.",
+      "hint": "É o servidor SSH que se conecta ao destino, então um endereço como 192.168.16.2 fica na rede do servidor. Depois conecte a 127.0.0.1 e à porta local, por exemplo uma conexão RDP para 127.0.0.1:13389. As alterações valem na próxima vez que a conexão abrir."
+    }
   },
   "hostKey": {
     "changedTitle": "A chave do host mudou",

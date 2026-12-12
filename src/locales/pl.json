@@ -187,7 +187,8 @@
       "auth": "Uwierzytelnianie",
       "proxy": "Proxy",
       "advanced": "Zaawansowane",
-      "tunnel": "Tunel"
+      "tunnel": "Tunel",
+      "forwarding": "Przekierowanie"
     },
     "section": {
       "basicSettings": "Podstawowe ustawienia połączenia",
@@ -1978,7 +1979,7 @@
   },
   "portForwarding": {
     "title": "Przekazywanie portów",
-    "noProxies": "Brak uruchomionych proxy SOCKS",
+    "noProxies": "Brak uruchomionych serwerów proxy i przekierowań",
     "newProxy": "Nowe proxy SOCKS",
     "bindAddress": "Adres powiązania",
     "bindPort": "Port",
@@ -1990,7 +1991,30 @@
     "stopFailed": "Nie udało się zatrzymać proxy",
     "noConnection": "Brak aktywnego połączenia",
     "invalidPort": "Nieprawidłowy numer portu",
-    "alreadyRunning": "Serwer proxy na tym porcie już działa dla tego połączenia"
+    "alreadyRunning": "Serwer proxy na tym porcie już działa dla tego połączenia",
+    "localForward": "Lokalne przekierowanie portu",
+    "socksProxy": "Serwer proxy SOCKS",
+    "forwardFailed": "Nie udało się uruchomić przekierowania {{address}}:{{port}} → {{host}}:{{targetPort}}",
+    "editor": {
+      "title": "Przekierowanie portów",
+      "description": "Gdy to połączenie jest otwarte, każdy port lokalny prowadzi do swojego celu przez serwer SSH, jak ssh -L.",
+      "empty": "Brak przekierowań portów.",
+      "add": "Dodaj przekierowanie",
+      "remove": "Usuń przekierowanie {{row}}",
+      "enabled": "Uruchamiaj przekierowanie {{row}} po otwarciu połączenia",
+      "onConnect": "Uruchamiane po otwarciu połączenia",
+      "off": "Wyłączone",
+      "localAddress": "Adres lokalny",
+      "localPort": "Port lokalny",
+      "destinationHost": "Host docelowy",
+      "destinationPort": "Port docelowy",
+      "localAddressRow": "Adres lokalny przekierowania {{row}}",
+      "localPortRow": "Port lokalny przekierowania {{row}}",
+      "destinationHostRow": "Host docelowy przekierowania {{row}}",
+      "destinationPortRow": "Port docelowy przekierowania {{row}}",
+      "duplicate": "Inne przekierowanie używa już tego adresu i portu lokalnego.",
+      "hint": "Z celem łączy się serwer SSH, więc adres taki jak 192.168.16.2 należy do sieci serwera. Następnie połącz się z 127.0.0.1 i portem lokalnym, na przykład połączeniem RDP z 127.0.0.1:13389. Zmiany zaczną działać przy następnym otwarciu połączenia."
+    }
   },
   "hostKey": {
     "changedTitle": "Klucz hosta uległ zmianie",

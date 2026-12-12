@@ -185,7 +185,8 @@
       "auth": "Auth",
       "proxy": "Proxy",
       "advanced": "Advanced",
-      "tunnel": "Tunnel"
+      "tunnel": "Tunnel",
+      "forwarding": "Forwarding"
     },
     "section": {
       "basicSettings": "Basic Connection Settings",
@@ -1914,7 +1915,7 @@
   },
   "portForwarding": {
     "title": "Port Forwarding",
-    "noProxies": "No SOCKS proxies running",
+    "noProxies": "No proxies or forwards running",
     "newProxy": "New SOCKS Proxy",
     "bindAddress": "Bind address",
     "bindPort": "Port",
@@ -1926,7 +1927,30 @@
     "stopFailed": "Failed to stop proxy",
     "noConnection": "No active connection",
     "invalidPort": "Invalid port number",
-    "alreadyRunning": "A proxy on this port is already running for this connection"
+    "alreadyRunning": "A proxy on this port is already running for this connection",
+    "localForward": "Local port forward",
+    "socksProxy": "SOCKS proxy",
+    "forwardFailed": "Port forward {{address}}:{{port}} → {{host}}:{{targetPort}} could not start",
+    "editor": {
+      "title": "Port forwarding",
+      "description": "While this connection is open, each local port leads to its destination through the SSH server, like ssh -L.",
+      "empty": "No port forwards yet.",
+      "add": "Add forward",
+      "remove": "Remove forward {{row}}",
+      "enabled": "Start forward {{row}} when the connection opens",
+      "onConnect": "Starts when the connection opens",
+      "off": "Off",
+      "localAddress": "Local address",
+      "localPort": "Local port",
+      "destinationHost": "Destination host",
+      "destinationPort": "Destination port",
+      "localAddressRow": "Local address of forward {{row}}",
+      "localPortRow": "Local port of forward {{row}}",
+      "destinationHostRow": "Destination host of forward {{row}}",
+      "destinationPortRow": "Destination port of forward {{row}}",
+      "duplicate": "Another forward already uses this local address and port.",
+      "hint": "The SSH server connects to the destination, so an address like 192.168.16.2 is on the server's network. Then connect to 127.0.0.1 and the local port, for example an RDP connection to 127.0.0.1:13389. Changes take effect the next time the connection opens."
+    }
   },
   "hostKey": {
     "changedTitle": "Host key changed",

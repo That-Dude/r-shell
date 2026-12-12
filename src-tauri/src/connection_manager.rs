@@ -32,6 +32,12 @@ pub struct SocksProxyInfo {
     pub connection_id: String,
     pub bind_address: String,
     pub bind_port: u16,
+    /// Set for a local port forward (`ssh -L`): every connection goes to
+    /// this host and port. Absent for a SOCKS proxy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_host: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_port: Option<u16>,
 }
 
 /// A tracked SOCKS proxy: its public state, the cancel token that stops the
@@ -1229,7 +1235,8 @@ impl ConnectionManager {
         }
     }
 
-    /// Start a SOCKS4/5 proxy through the given SSH `connection_id`.
+    /// Start a SOCKS4/5 proxy, or with a `target` a local port forward,
+    /// through the given SSH `connection_id`.
     ///
     /// Returns the actual port the proxy is listening on. Restarting with
     /// the same `proxy_id` fully stops the old listener first (and waits for
@@ -1241,6 +1248,7 @@ impl ConnectionManager {
         connection_id: &str,
         bind_address: String,
         bind_port: u16,
+        target: Option<crate::socks_proxy::ForwardTarget>,
     ) -> Result<u16> {
         // Get the SSH session handle
         let connections = self.connections.read().await;
@@ -1290,6 +1298,8 @@ impl ConnectionManager {
                         connection_id: connection_id.to_string(),
                         bind_address: bind_address.clone(),
                         bind_port: actual_port,
+                        target_host: target.as_ref().map(|t| t.host.clone()),
+                        target_port: target.as_ref().map(|t| t.port),
                     },
                     cancel: cancel.clone(),
                     exited: None,
@@ -1304,7 +1314,7 @@ impl ConnectionManager {
         let proxies_map = self.socks_proxies.clone();
         let supervisor_proxy_id = proxy_id.clone();
         let supervisor = tokio::spawn(async move {
-            crate::socks_proxy::run_socks_proxy(listener, handle, cancel).await;
+            crate::socks_proxy::run_socks_proxy(listener, handle, cancel, target).await;
 
             let mut proxies = proxies_map.write().await;
             let superseded = match proxies.get(&supervisor_proxy_id) {
@@ -2453,7 +2463,13 @@ mod tests {
         }
 
         let first = mgr
-            .start_socks_proxy("px".to_string(), "c-restart", "127.0.0.1".to_string(), 0)
+            .start_socks_proxy(
+                "px".to_string(),
+                "c-restart",
+                "127.0.0.1".to_string(),
+                0,
+                None,
+            )
             .await
             .expect("first start");
         // Same id, same port: must rebind deterministically.
@@ -2463,6 +2479,7 @@ mod tests {
                 "c-restart",
                 "127.0.0.1".to_string(),
                 first,
+                None,
             )
             .await
             .expect("same-port restart must rebind");

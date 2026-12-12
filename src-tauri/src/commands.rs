@@ -4740,6 +4740,29 @@ pub struct StartSocksProxyRequest {
     pub connection_id: String,
     pub bind_address: Option<String>,
     pub bind_port: u16,
+    /// Both set for a local port forward (`ssh -L`); both absent for SOCKS.
+    #[serde(default)]
+    pub target_host: Option<String>,
+    #[serde(default)]
+    pub target_port: Option<u16>,
+}
+
+/// The fixed destination of a local port forward, or `None` for a SOCKS
+/// proxy. A half-filled or blank target is refused rather than guessed.
+fn forward_target(
+    host: Option<String>,
+    port: Option<u16>,
+) -> Result<Option<crate::socks_proxy::ForwardTarget>, String> {
+    match (host, port) {
+        (None, None) => Ok(None),
+        (Some(host), Some(port)) if !host.trim().is_empty() && port != 0 => {
+            Ok(Some(crate::socks_proxy::ForwardTarget {
+                host: host.trim().to_string(),
+                port,
+            }))
+        }
+        _ => Err("A port forward needs a destination host and port".to_string()),
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -4749,8 +4772,9 @@ pub struct StartSocksProxyResponse {
     pub error: Option<String>,
 }
 
-/// Start a SOCKS4/5 proxy through an existing SSH connection.
-/// This is equivalent to Xshell's "Dynamic (SOCKS4/5)" port forwarding.
+/// Start a SOCKS4/5 proxy through an existing SSH connection, equivalent to
+/// Xshell's "Dynamic (SOCKS4/5)" port forwarding; or, with a target, a local
+/// port forward (`ssh -L bind_port:target_host:target_port`).
 #[tauri::command]
 pub async fn start_socks_proxy(
     request: StartSocksProxyRequest,
@@ -4759,6 +4783,16 @@ pub async fn start_socks_proxy(
     let bind_address = request
         .bind_address
         .unwrap_or_else(|| "127.0.0.1".to_string());
+    let target = match forward_target(request.target_host, request.target_port) {
+        Ok(target) => target,
+        Err(error) => {
+            return Ok(StartSocksProxyResponse {
+                success: false,
+                actual_port: None,
+                error: Some(error),
+            })
+        }
+    };
 
     match state
         .start_socks_proxy(
@@ -4766,6 +4800,7 @@ pub async fn start_socks_proxy(
             &request.connection_id,
             bind_address,
             request.bind_port,
+            target,
         )
         .await
     {
@@ -7681,5 +7716,32 @@ mod custom_font_storage_tests {
         store.store("id-c", "C", &[3]).unwrap();
         std::fs::remove_file(store.font_path("id-c")).unwrap();
         assert!(store.list().unwrap().is_empty());
+    }
+}
+
+#[cfg(test)]
+mod forward_target_tests {
+    use super::forward_target;
+
+    #[test]
+    fn no_target_is_a_socks_proxy() {
+        assert_eq!(None, forward_target(None, None).unwrap());
+    }
+
+    #[test]
+    fn a_full_target_is_a_local_forward() {
+        let target = forward_target(Some(" 192.168.16.2 ".into()), Some(3389))
+            .unwrap()
+            .unwrap();
+        assert_eq!("192.168.16.2", target.host);
+        assert_eq!(3389, target.port);
+    }
+
+    #[test]
+    fn half_or_blank_targets_are_refused() {
+        assert!(forward_target(Some("host".into()), None).is_err());
+        assert!(forward_target(None, Some(22)).is_err());
+        assert!(forward_target(Some("  ".into()), Some(22)).is_err());
+        assert!(forward_target(Some("host".into()), Some(0)).is_err());
     }
 }

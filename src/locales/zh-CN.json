@@ -185,7 +185,8 @@
       "auth": "认证",
       "proxy": "代理",
       "advanced": "高级",
-      "tunnel": "SSH 隧道"
+      "tunnel": "SSH 隧道",
+      "forwarding": "端口转发"
     },
     "section": {
       "basicSettings": "基本连接设置",
@@ -1905,7 +1906,7 @@
   },
   "portForwarding": {
     "title": "端口转发",
-    "noProxies": "没有正在运行的 SOCKS 代理",
+    "noProxies": "没有运行中的代理或转发",
     "newProxy": "新建 SOCKS 代理",
     "bindAddress": "绑定地址",
     "bindPort": "端口",
@@ -1917,7 +1918,30 @@
     "stopFailed": "停止代理失败",
     "noConnection": "没有活动连接",
     "invalidPort": "端口号无效",
-    "alreadyRunning": "该连接在此端口上已有正在运行的代理"
+    "alreadyRunning": "该连接在此端口上已有正在运行的代理",
+    "localForward": "本地端口转发",
+    "socksProxy": "SOCKS 代理",
+    "forwardFailed": "无法启动端口转发 {{address}}:{{port}} → {{host}}:{{targetPort}}",
+    "editor": {
+      "title": "端口转发",
+      "description": "连接打开期间，每个本地端口都会通过 SSH 服务器通往其目标，相当于 ssh -L。",
+      "empty": "尚无端口转发。",
+      "add": "添加转发",
+      "remove": "删除转发 {{row}}",
+      "enabled": "连接打开时启动转发 {{row}}",
+      "onConnect": "连接打开时启动",
+      "off": "关闭",
+      "localAddress": "本地地址",
+      "localPort": "本地端口",
+      "destinationHost": "目标主机",
+      "destinationPort": "目标端口",
+      "localAddressRow": "转发 {{row}} 的本地地址",
+      "localPortRow": "转发 {{row}} 的本地端口",
+      "destinationHostRow": "转发 {{row}} 的目标主机",
+      "destinationPortRow": "转发 {{row}} 的目标端口",
+      "duplicate": "另一个转发已在使用此本地地址和端口。",
+      "hint": "由 SSH 服务器连接目标，因此 192.168.16.2 这样的地址位于服务器所在的网络。之后连接 127.0.0.1 和本地端口，例如连接到 127.0.0.1:13389 的 RDP 连接。更改将在下次打开连接时生效。"
+    }
   },
   "hostKey": {
     "changedTitle": "主机密钥已更改",

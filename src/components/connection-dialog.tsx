@@ -27,6 +27,7 @@ import { APP_SETTINGS_STORAGE_KEY } from '../lib/keyboard-shortcuts';
 import { sshConnect } from '@/lib/ssh-connect';
 import { cancelSshConnect } from '@/lib/ssh-auth-flow';
 import { SshIdentityEditor, SshJumpHostsEditor } from './ssh-options-editor';
+import { PortForwardsEditor } from './port-forwards-editor';
 import { notify } from '@/lib/notifications';
 import {
   Server,
@@ -37,6 +38,7 @@ import {
   Monitor,
   Waypoints,
   Globe,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { getDefaultPort, getAuthMethods, getHiddenFields, isDesktopProtocol, isWebProtocol } from '@/lib/protocol-config';
 import { normalizeWebUrl, webUrlErrorKey } from '@/lib/web-url';
@@ -1092,7 +1094,7 @@ const handleCancelConnectionAttempt = async () => {
           </div>
         </DialogHeader>
 
-        <Tabs value={isWebProtocol(config.protocol) ? 'connection' : section} onValueChange={setSection} className="min-h-0 flex-1 flex flex-col overflow-hidden">
+        <Tabs value={isWebProtocol(config.protocol) || (section === 'forwarding' && config.protocol !== 'SSH') ? 'connection' : section} onValueChange={setSection} className="min-h-0 flex-1 flex flex-col overflow-hidden">
           <TabsList className="w-full shrink-0 justify-start rounded-none border-b border-border bg-sidebar/30 h-auto p-0 px-4 overflow-x-auto">
             <TabsTrigger
               value="connection"
@@ -1130,6 +1132,15 @@ const handleCancelConnectionAttempt = async () => {
               <TerminalIcon className="h-3.5 w-3.5" />
               <span>{t('connectionDialog.tab.advanced')}</span>
             </TabsTrigger>
+            {config.protocol === 'SSH' && (
+            <TabsTrigger
+              value="forwarding"
+              className="flex-none items-center gap-2 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none px-2.5 py-2.5 text-sm whitespace-nowrap"
+            >
+              <ArrowRightLeft className="h-3.5 w-3.5" />
+              <span>{t('connectionDialog.tab.forwarding')}</span>
+            </TabsTrigger>
+            )}
             </>)}
           </TabsList>
 
@@ -1940,7 +1951,25 @@ const handleCancelConnectionAttempt = async () => {
             })()}
           </TabsContent>
 
-
+          {config.protocol === 'SSH' && (
+          <TabsContent value="forwarding" className="configuration-content min-h-0 flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-4 mt-0 bg-background/50">
+            <Card className="gap-4 rounded-lg shadow-none">
+              <CardHeader className="px-5 pt-5">
+                <CardTitle className="flex items-center gap-2">
+                  <ArrowRightLeft className="h-4 w-4" />
+                  {t('portForwarding.editor.title')}
+                </CardTitle>
+                <CardDescription>{t('portForwarding.editor.description')}</CardDescription>
+              </CardHeader>
+              <CardContent className="px-5 last:pb-5">
+                <PortForwardsEditor
+                  value={config.portForwards ?? []}
+                  onChange={portForwards => updateConfig({ portForwards })}
+                />
+              </CardContent>
+            </Card>
+          </TabsContent>
+          )}
         </Tabs>
 
         <DialogFooter className="px-4 sm:px-6 py-4 border-t border-border bg-sidebar/50 flex-col sm:flex-col">

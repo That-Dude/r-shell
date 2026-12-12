@@ -63,8 +63,17 @@ pub fn bind_socks_listener(
 /// future to await — the loop wakes on this cadence and checks.
 const SESSION_DEATH_POLL: std::time::Duration = std::time::Duration::from_secs(3);
 
-/// Run the SOCKS accept loop until the proxy is stopped, the SSH session
-/// dies, or the listener errors out.
+/// Where a local port forward (`ssh -L`) sends every connection. A listener
+/// without one is a SOCKS proxy, where each client names its own destination.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ForwardTarget {
+    pub host: String,
+    pub port: u16,
+}
+
+/// Run the accept loop until the listener is stopped, the SSH session
+/// dies, or the listener errors out. With a `target`, the listener is a
+/// local port forward to that address; without one, a SOCKS4/5 proxy.
 ///
 /// The caller owns this future (the connection manager spawns it as a
 /// supervisor task). When it returns, the proxy is down and the manager must
@@ -74,6 +83,7 @@ pub async fn run_socks_proxy(
     listener: tokio::net::TcpListener,
     ssh_handle: Arc<russh::client::Handle<Client>>,
     cancel: CancellationToken,
+    target: Option<ForwardTarget>,
 ) {
     let bind_desc = listener
         .local_addr()
@@ -102,14 +112,26 @@ pub async fn run_socks_proxy(
             accept = listener.accept() => {
                 match accept {
                     Ok((stream, peer)) => {
-                        tracing::debug!("SOCKS connection from {peer}");
                         let handle = ssh_handle.clone();
                         let peer_cancel = cancel.clone();
-                        tokio::spawn(async move {
-                            if let Err(e) = handle_socks_connection(stream, handle, peer_cancel).await {
-                                tracing::warn!("SOCKS connection from {peer} failed: {e}");
+                        match target.clone() {
+                            Some(target) => {
+                                tracing::debug!("Forward connection from {peer} to {}:{}", target.host, target.port);
+                                tokio::spawn(async move {
+                                    if let Err(e) = handle_forward_connection(stream, peer, handle, &target, peer_cancel).await {
+                                        tracing::warn!("Forward from {peer} to {}:{} failed: {e}", target.host, target.port);
+                                    }
+                                });
                             }
-                        });
+                            None => {
+                                tracing::debug!("SOCKS connection from {peer}");
+                                tokio::spawn(async move {
+                                    if let Err(e) = handle_socks_connection(stream, handle, peer_cancel).await {
+                                        tracing::warn!("SOCKS connection from {peer} failed: {e}");
+                                    }
+                                });
+                            }
+                        }
                     }
                     Err(e) => {
                         tracing::error!("SOCKS accept error: {e}");
@@ -120,6 +142,30 @@ pub async fn run_socks_proxy(
     }
 
     tracing::debug!("SOCKS proxy accept loop exited");
+}
+
+// ── local port forward ──────────────────────────────────────────────────
+
+/// Relay one accepted connection to the forward's fixed target through a new
+/// SSH `direct-tcpip` channel. When the server cannot open the channel, the
+/// local connection is simply closed, as OpenSSH does.
+async fn handle_forward_connection(
+    stream: TcpStream,
+    peer: SocketAddr,
+    ssh_handle: Arc<russh::client::Handle<Client>>,
+    target: &ForwardTarget,
+    cancel: CancellationToken,
+) -> Result<()> {
+    let channel = ssh_handle
+        .channel_open_direct_tcpip(
+            &target.host,
+            u32::from(target.port),
+            &peer.ip().to_string(),
+            u32::from(peer.port()),
+        )
+        .await
+        .map_err(|e| anyhow::anyhow!("SSH direct-tcpip failed: {e}"))?;
+    relay_with_cancel(stream, channel, cancel).await
 }
 
 // ── SOCKS4 / SOCKS5 connection handler ──────────────────────────────────
@@ -569,8 +615,35 @@ mod tests {
         let cancel = CancellationToken::new();
         let (listener, port) = bind_socks_listener("127.0.0.1", 0).expect("bind proxy listener");
         assert_ne!(0, port, "ephemeral bind must report a real port");
-        tokio::spawn(run_socks_proxy(listener, handle, cancel.clone()));
+        tokio::spawn(run_socks_proxy(listener, handle, cancel.clone(), None));
         (port, cancel)
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn local_forward_relays_to_its_target() {
+        let (mut client, handle) = connected_handle().await;
+        let cancel = CancellationToken::new();
+        let (listener, port) = bind_socks_listener("127.0.0.1", 0).expect("bind forward listener");
+        let target = ForwardTarget {
+            host: "127.0.0.1".to_string(),
+            port: 22,
+        };
+        tokio::spawn(run_socks_proxy(
+            listener,
+            handle,
+            cancel.clone(),
+            Some(target),
+        ));
+
+        // No handshake: the first bytes are the target's own (sshd's banner).
+        let mut s = TcpStream::connect(("127.0.0.1", port))
+            .await
+            .expect("connect to forward");
+        read_ssh_banner(&mut s).await;
+
+        cancel.cancel();
+        client.disconnect().await.ok();
     }
 
     #[tokio::test]

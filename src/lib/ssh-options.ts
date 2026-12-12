@@ -32,12 +32,37 @@ export interface SshConfigSource {
   snapshot: OpenSshSnapshot;
 }
 
+/**
+ * A local port forward (`ssh -L`) saved with an SSH connection: while the
+ * connection is open, `bindAddress:bindPort` on this computer reaches
+ * `targetHost:targetPort` as seen from the SSH server.
+ */
+export interface PortForward {
+  id: string;
+  bindAddress: string;
+  bindPort: number;
+  targetHost: string;
+  targetPort: number;
+  /** Started when the connection opens; a disabled one is kept but skipped. */
+  enabled: boolean;
+}
+
 export interface SshExtendedOptions extends SshIdentityOptions {
   tunnelManagedKeyId?: string;
   syncKeyRequirements?: import('./config-sync/key-bindings').LocalKeyRequirements;
   requireKnownHostKey?: boolean;
   jumpHosts?: SshJumpHost[];
   sshConfigSource?: SshConfigSource;
+  portForwards?: PortForward[];
+}
+
+export function validPort(n: number): boolean {
+  return Number.isInteger(n) && n >= 1 && n <= 65535;
+}
+
+/** A forward with both ends filled in; only those are saved. */
+export function completeForward(f: PortForward): boolean {
+  return validPort(f.bindPort) && validPort(f.targetPort) && f.bindAddress.trim() !== '' && f.targetHost.trim() !== '';
 }
 
 /** Keep every explicit mapping path in sync without copying runtime secrets. */
@@ -53,6 +78,9 @@ export function sshExtendedOptions(source: SshExtendedOptions): SshExtendedOptio
     requireKnownHostKey: source.requireKnownHostKey,
     jumpHosts: source.jumpHosts,
     sshConfigSource: source.sshConfigSource,
+    portForwards: source.portForwards?.filter(completeForward).map(f => ({
+      ...f, bindAddress: f.bindAddress.trim(), targetHost: f.targetHost.trim(),
+    })),
   };
 }
 

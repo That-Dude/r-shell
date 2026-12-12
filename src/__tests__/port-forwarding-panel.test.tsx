@@ -92,7 +92,7 @@ describe('PortForwardingPanel', () => {
 
   it('shows the empty state when no proxies are running', () => {
     renderPanel();
-    expect(screen.getByText('No SOCKS proxies running')).toBeDefined();
+    expect(screen.getByText('No proxies or forwards running')).toBeDefined();
   });
 
   it('renders proxies from the event-driven store with connection labels', () => {
@@ -106,6 +106,13 @@ describe('PortForwardingPanel', () => {
     // owning session names come from the connectionNames prop
     expect(screen.getByText('web-01')).toBeDefined();
     expect(screen.getByText('db-01')).toBeDefined();
+  });
+
+  it('shows a local forward with its destination', () => {
+    renderPanel('tab-1');
+    pushList([proxy({ proxy_id: 'fwd-tab-1:13389', bind_port: 13389, target_host: '192.168.16.2', target_port: 3389 })]);
+    expect(screen.getByText('127.0.0.1:13389 → 192.168.16.2:3389')).toBeDefined();
+    expect(screen.getByLabelText('Local port forward')).toBeDefined();
   });
 
   it('falls back to the raw connection id when no name is known', () => {

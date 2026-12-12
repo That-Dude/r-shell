@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { notify } from '@/lib/notifications';
-import { Globe, Plus, X } from "lucide-react";
+import { ArrowRightLeft, Globe, Plus, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -92,10 +92,15 @@ export function PortForwardingPanel({ connectionId, connectionNames }: PortForwa
                 )}
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <Globe className="h-3 w-3 shrink-0 text-[var(--success)]" aria-hidden />
+                  {p.target_host ? (
+                    <ArrowRightLeft className="h-3 w-3 shrink-0 text-[var(--success)]" aria-label={t("portForwarding.localForward")} />
+                  ) : (
+                    <Globe className="h-3 w-3 shrink-0 text-[var(--success)]" aria-label={t("portForwarding.socksProxy")} />
+                  )}
                   <div className="flex flex-col min-w-0">
                     <span className="truncate font-mono">
                       {p.bind_address}:{p.bind_port}
+                      {p.target_host ? ` → ${p.target_host}:${p.target_port}` : ""}
                     </span>
                     <span className="truncate text-xs text-muted-foreground" title={label}>
                       {label}

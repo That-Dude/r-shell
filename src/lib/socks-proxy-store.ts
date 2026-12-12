@@ -20,6 +20,9 @@ export interface SocksProxyInfo {
   connection_id: string;
   bind_address: string;
   bind_port: number;
+  /** Set for a local port forward (`ssh -L`); absent for a SOCKS proxy. */
+  target_host?: string;
+  target_port?: number;
 }
 
 /** Shape persisted to localStorage (a subset of {@link SocksProxyInfo}). */
@@ -27,6 +30,14 @@ export interface SavedSocksProxy {
   connection_id: string;
   bind_address: string;
   bind_port: number;
+  target_host?: string;
+  target_port?: number;
+}
+
+/** The fixed destination of a local port forward. */
+export interface ForwardTarget {
+  host: string;
+  port: number;
 }
 
 let currentList: SocksProxyInfo[] = [];
@@ -97,6 +108,16 @@ export function socksProxyId(connectionId: string, bindPort: number): string {
   return `socks-${connectionId}:${bindPort}`;
 }
 
+/** Stable id for a local port forward, like {@link socksProxyId}. */
+export function forwardId(connectionId: string, bindPort: number): string {
+  return `fwd-${connectionId}:${bindPort}`;
+}
+
+/** The saved or running entry's forward target, if it is a local forward. */
+export function targetOf(p: { target_host?: string; target_port?: number }): ForwardTarget | undefined {
+  return p.target_host && p.target_port ? { host: p.target_host, port: p.target_port } : undefined;
+}
+
 /** Proxies saved for a connection — read during session restore. */
 export function savedProxiesFor(connectionId: string): SavedSocksProxy[] {
   try {
@@ -122,21 +143,26 @@ export interface StartProxyResult {
   error?: string;
 }
 
-/** Start (or deterministically restart) a proxy; the backend event updates the store. */
+/**
+ * Start (or deterministically restart) a SOCKS proxy, or with a `target` a
+ * local port forward; the backend event updates the store.
+ */
 export async function startSocksProxy(
   connectionId: string,
   bindAddress: string,
   bindPort: number,
+  target?: ForwardTarget,
 ): Promise<StartProxyResult> {
   try {
     const res = await invoke<{ success: boolean; actual_port?: number; error?: string }>(
       "start_socks_proxy",
       {
         request: {
-          proxy_id: socksProxyId(connectionId, bindPort),
+          proxy_id: target ? forwardId(connectionId, bindPort) : socksProxyId(connectionId, bindPort),
           connection_id: connectionId,
           bind_address: bindAddress,
           bind_port: bindPort,
+          ...(target ? { target_host: target.host, target_port: target.port } : {}),
         },
       },
     );
@@ -156,4 +182,9 @@ export async function stopSocksProxy(proxyId: string): Promise<{ ok: boolean; er
   } catch (e) {
     return { ok: false, error: String(e) };
   }
+}
+
+/** The proxies running right now, for callers outside React. */
+export function currentSocksProxies(): SocksProxyInfo[] {
+  return currentList;
 }

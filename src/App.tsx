@@ -18,7 +18,9 @@ import { SessionMonitors } from './components/session-monitors';
 import type { MonitorColumns } from './lib/monitor-config';
 import { LogMonitor } from './components/log-monitor';
 import { PortForwardingPanel } from './components/port-forwarding-panel';
-import { initSocksProxyStore, savedProxiesFor, startSocksProxy } from './lib/socks-proxy-store';
+import { initSocksProxyStore, savedProxiesFor, startSocksProxy, targetOf } from './lib/socks-proxy-store';
+import { useSavedPortForwards } from './lib/use-saved-port-forwards';
+import type { PortForward } from './lib/ssh-options';
 import { StatusBar } from './components/status-bar';
 import { ConnectionDialog, ConnectionConfig } from './components/connection-dialog';
 import { HostKeyChangedDialog } from './components/host-key-changed-dialog';
@@ -309,6 +311,14 @@ function AppContent() {
     return Object.values(state.groups).flatMap(g => g.tabs);
   }, [state.groups]);
 
+  // Saved local port forwards start whenever their SSH tab connects.
+  const reportForwardFailure = useCallback((forward: PortForward, error: string) => {
+    notify.error(t('portForwarding.forwardFailed', {
+      address: forward.bindAddress, port: forward.bindPort, host: forward.targetHost, targetPort: forward.targetPort,
+    }), { description: error });
+  }, [t]);
+  useSavedPortForwards(allTabs, reportForwardFailure);
+
   // tab.id → tab name: the port-forwarding panel labels each proxy's owning
   // session (a proxy's connection_id is a tab id).
   const connectionNames = useMemo(
@@ -590,7 +600,7 @@ function AppContent() {
   // individual failures warn but never block the restore.
   const restoreSocksProxies = useCallback(async (connectionId: string, name: string) => {
     for (const proxy of savedProxiesFor(connectionId)) {
-      const res = await startSocksProxy(connectionId, proxy.bind_address, proxy.bind_port);
+      const res = await startSocksProxy(connectionId, proxy.bind_address, proxy.bind_port, targetOf(proxy));
       if (res.ok) {
         console.log(`[Restore] SOCKS proxy ${proxy.bind_address}:${proxy.bind_port} restored for ${name}`);
       } else {

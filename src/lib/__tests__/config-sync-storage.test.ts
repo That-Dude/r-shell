@@ -40,6 +40,24 @@ describe('portable configuration projection', () => {
     expect(JSON.parse(after['r-shell-connections']!)[0]).toMatchObject({ url: 'https://192.168.10.10:8006/', username: 'root', password: sealed });
   });
 
+  it('carries saved port forwards with an SSH connection', () => {
+    const forward = { id: 'f1', bindAddress: '127.0.0.1', bindPort: 13389, targetHost: '192.168.16.2', targetPort: 3389, enabled: true };
+    localStorage.setItem('r-shell-connections', JSON.stringify([{ ...conn(), portForwards: [forward] }]));
+    const records = captureConfig();
+    expect(records['connections/a']).toMatchObject({ portForwards: [forward] });
+    localStorage.clear();
+    const after = buildStorageImage(snapshot(records), readStorageImage(), false);
+    expect(JSON.parse(after['r-shell-connections']!)[0]).toMatchObject({ portForwards: [forward] });
+  });
+
+  it('refuses port forwards with a bad port or unknown fields', () => {
+    const good = { id: 'f1', bindAddress: '127.0.0.1', bindPort: 13389, targetHost: 'h', targetPort: 3389, enabled: true };
+    for (const bad of [{ ...good, bindPort: 103389 }, { ...good, targetPort: 0 }, { ...good, enabled: 'yes' }, { ...good, extra: 1 }]) {
+      localStorage.setItem('r-shell-connections', JSON.stringify([{ ...conn(), portForwards: [bad] }]));
+      expect(() => captureConfig()).toThrow();
+    }
+  });
+
   it('round trips the Brazilian Portuguese preference', () => {
     localStorage.setItem('r-shell-language', 'pt-BR');
     const records = captureConfig();
