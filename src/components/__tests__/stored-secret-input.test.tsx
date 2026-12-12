@@ -33,6 +33,8 @@ describe('StoredSecretInput Show', () => {
     const { field } = renderField(() => Promise.resolve('hunter2'));
     fireEvent.click(screen.getByRole('button', { name: 'Show Password' }));
     await waitFor(() => expect(field().value).toBe('hunter2'));
+    // Let React run the effect that starts the timer before moving the clock.
+    await act(async () => {});
     act(() => { vi.advanceTimersByTime(REVEAL_MS); });
     expect(field().value).toBe('');
   });

@@ -22,31 +22,9 @@ use objc2_foundation::{
 };
 use objc2_web_kit::{WKNavigation, WKNavigationDelegate, WKWebView};
 use security_framework::trust::SecTrust;
-use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
-use crate::web_certs;
-
-/// Event emitted when a page fails to load (other than a refused certificate).
-pub const LOAD_ERROR_EVENT: &str = "web-tab-load-error";
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct LoadError {
-    tab_id: String,
-    code: isize,
-    message: String,
-    url: Option<String>,
-}
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct CertPinned {
-    tab_id: String,
-    host: String,
-    port: u16,
-    fingerprint: String,
-}
+use crate::web_certs::{self, CertPinned, LoadError, LOAD_ERROR_EVENT};
 
 pub struct ProxyIvars {
     /// wry's delegate; every message the proxy does not handle goes here.

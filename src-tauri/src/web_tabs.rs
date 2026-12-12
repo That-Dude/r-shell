@@ -264,6 +264,15 @@ async fn webview_for(
         .ok_or_else(|| format!("Web view missing for tab {tab_id}"))
 }
 
+/// Move and resize a tab's webview. Tauri's `set_bounds` does nothing for a
+/// child webview on Linux (see `web_tabs_linux`).
+fn place(webview: &tauri::Webview, bounds: WebBounds) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    return crate::web_tabs_linux::set_bounds(webview, bounds).map_err(|e| e.to_string());
+    #[cfg(not(target_os = "linux"))]
+    webview.set_bounds(bounds.rect()).map_err(|e| e.to_string())
+}
+
 // ===== Commands =====
 // All async: on Windows, creating a child webview from a synchronous command
 // deadlocks (see `Window::add_child`).
@@ -284,9 +293,7 @@ pub async fn web_open(
     let mut open = tabs.tabs.lock().await;
     if let Some(entry) = open.get(&tab_id) {
         if let Some(webview) = app.get_webview(&entry.label) {
-            webview
-                .set_bounds(bounds.rect())
-                .map_err(|e| e.to_string())?;
+            place(&webview, bounds)?;
             if visible {
                 webview.show().map_err(|e| e.to_string())?;
             } else {
@@ -311,14 +318,15 @@ pub async fn web_open(
     let title_app = app.clone();
     let title_tab = tab_id.clone();
     let popup_app = app.clone();
-    // On macOS the view starts blank so the certificate and load-error hooks
-    // are in place before the first request (see `web_tabs_macos`).
-    #[cfg(target_os = "macos")]
+    // On macOS and Linux the view starts blank so the certificate and
+    // load-error hooks are in place before the first request (see
+    // `web_tabs_macos`, `web_tabs_linux`).
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
     let (first_url, deferred_url) = (
         Url::parse("about:blank").expect("about:blank parses"),
         Some(url),
     );
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
     let (first_url, deferred_url): (Url, Option<Url>) = (url, None);
     // Only a login with something to fill, for an origin that validates.
     let autofill = autofill
@@ -395,6 +403,14 @@ pub async fn web_open(
     #[cfg(target_os = "macos")]
     crate::web_tabs_macos::install(&webview, tab_id.clone(), app.clone())
         .map_err(|e| format!("Failed to prepare the web view: {e}"))?;
+    #[cfg(target_os = "linux")]
+    {
+        crate::web_tabs_linux::install(&webview, tab_id.clone(), app.clone())
+            .map_err(|e| format!("Failed to prepare the web view: {e}"))?;
+        // Tauri stacks the view under the app on Linux; `install` moved it
+        // over the app, where it is placed explicitly.
+        place(&webview, bounds)?;
+    }
     if let Some(url) = deferred_url {
         webview.navigate(url).map_err(|e| e.to_string())?;
     }
@@ -418,7 +434,7 @@ pub async fn web_set_bounds(
     tabs: State<'_, WebTabs>,
 ) -> Result<(), String> {
     let webview = webview_for(&app, &tabs, &tab_id).await?;
-    webview.set_bounds(bounds.rect()).map_err(|e| e.to_string())
+    place(&webview, bounds)
 }
 
 /// Show or hide the tab's webview. Hiding a tab that is not open is a no-op.

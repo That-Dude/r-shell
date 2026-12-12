@@ -30,6 +30,8 @@ mod update_sources;
 mod vnc_client;
 mod web_certs;
 mod web_tabs;
+#[cfg(target_os = "linux")]
+mod web_tabs_linux;
 #[cfg(target_os = "macos")]
 mod web_tabs_macos;
 mod websocket_server;

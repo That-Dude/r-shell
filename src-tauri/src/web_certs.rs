@@ -12,6 +12,10 @@
 //!   there later is refused again and reported as changed.
 //! - Certificates the system already trusts never reach this module.
 
+// The web view hooks (web_tabs_macos.rs, web_tabs_linux.rs) refuse
+// certificates; until Windows has one, the refusal side is unused there.
+#![cfg_attr(not(any(target_os = "macos", target_os = "linux")), allow(dead_code))]
+
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -31,6 +35,29 @@ pub const CERT_ERROR_EVENT: &str = "web-tab-cert-error";
 pub const CERT_PINNED_EVENT: &str = "web-tab-cert-pinned";
 
 /// Where pins are stored (app data dir). Set once from `lib.rs`.
+/// Event emitted when a page fails to load (other than a refused certificate).
+pub const LOAD_ERROR_EVENT: &str = "web-tab-load-error";
+
+/// Payload of `LOAD_ERROR_EVENT`.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadError {
+    pub tab_id: String,
+    pub code: isize,
+    pub message: String,
+    pub url: Option<String>,
+}
+
+/// Payload of `CERT_PINNED_EVENT`: a page was accepted by its pinned certificate.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+pub struct CertPinned {
+    pub tab_id: String,
+    pub host: String,
+    pub port: u16,
+    pub fingerprint: String,
+}
+
 pub fn set_store_path(path: PathBuf) {
     let _ = STORE_PATH.set(path);
 }

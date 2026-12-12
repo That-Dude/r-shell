@@ -5403,6 +5403,7 @@ dependencies = [
  "futures",
  "futures-lite",
  "glob",
+ "gtk",
  "ironrdp-connector",
  "ironrdp-core",
  "ironrdp-displaycontrol",
@@ -5462,6 +5463,7 @@ dependencies = [
  "tokio-util",
  "tracing",
  "tracing-subscriber",
+ "webkit2gtk",
  "x509-cert",
 ]
 
