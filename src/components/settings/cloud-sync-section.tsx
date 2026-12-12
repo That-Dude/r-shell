@@ -7,7 +7,7 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Checkbox } from '../ui/checkbox';
 import { configureSync, getSyncView, subscribeSync, testSyncConnection } from '@/lib/config-sync/controller';
-import { DEFAULT_S3_TARGET, DEFAULT_SYNC_OPTIONS, sameCredentialScope, sameVault, type SyncOptions, type SyncTarget } from '@/lib/config-sync/types';
+import { DEFAULT_FOLDER_TARGET, DEFAULT_S3_TARGET, DEFAULT_SYNC_OPTIONS, sameCredentialScope, sameVault, type SyncOptions, type SyncTarget } from '@/lib/config-sync/types';
 import { MASK } from '../stored-secret-input';
 import { CloudSyncTargetFields } from './cloud-sync-target-fields';
 import { settingMatchesQuery } from './shared';
@@ -38,7 +38,7 @@ export function CloudSyncSection({ query, onSync }: { query: string; onSync: () 
     const key = `cloudSync.errors.${code.split(':')[0]}`;
     return translate(i18n.exists(key) ? key : 'cloudSync.errors.SYNC_UNKNOWN');
   };
-  if (!settingMatchesQuery(query, [t('cloudSync.title'), t('cloudSync.description'), 'cloud webdav s3 minio r2 sync synchronization'])) return null;
+  if (!settingMatchesQuery(query, [t('cloudSync.title'), t('cloudSync.description'), 'cloud webdav s3 minio r2 sync synchronization folder dropbox syncthing icloud'])) return null;
   const perform = async (action: 'save' | 'test' | 'sync') => {
     if (!form.current?.reportValidity()) return;
     setWorking(true); setMessage(''); setError(null);
@@ -85,10 +85,12 @@ export function CloudSyncSection({ query, onSync }: { query: string; onSync: () 
           <select id="cloud-sync-provider" className="w-full min-w-0 rounded-md border border-input bg-input-background px-2 py-1.5 text-sm focus-visible:outline-ring"
             value={target.kind} onChange={event => {
               const kind = event.target.value;
-              changeTarget(saved?.target.kind === kind ? saved.target : kind === 's3' ? DEFAULT_S3_TARGET : DEFAULT_SYNC_OPTIONS.target);
+              changeTarget(saved?.target.kind === kind ? saved.target
+                : kind === 's3' ? DEFAULT_S3_TARGET : kind === 'folder' ? DEFAULT_FOLDER_TARGET : DEFAULT_SYNC_OPTIONS.target);
             }}>
             <option value="webdav">WebDAV</option>
             <option value="s3">{t('cloudSync.s3.name')}</option>
+            <option value="folder">{t('cloudSync.folder.name')}</option>
           </select>
         </div>
         <CloudSyncTargetFields key={target.kind} target={target} changeTarget={changeTarget} enabled={options.enabled}

@@ -1,5 +1,8 @@
 import { useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
+import { open as openDialog } from '@tauri-apps/plugin-dialog';
+import { FolderOpen } from 'lucide-react';
+import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { MASK } from '../stored-secret-input';
@@ -46,6 +49,25 @@ interface Props {
 
 export function CloudSyncTargetFields({ target, changeTarget, enabled, secret, setSecret, token, setToken, savedSecret, savedToken }: Props) {
   const { t } = useTranslation();
+  if (target.kind === 'folder') {
+    const choose = async () => {
+      const path = await openDialog({ directory: true, multiple: false, title: t('cloudSync.folder.choose') });
+      if (typeof path === 'string') changeTarget({ ...target, path });
+    };
+    return <>
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Field id="cloud-sync-folder" label={t('cloudSync.folder.path')} required={enabled}
+            value={target.path} onValue={path => changeTarget({ ...target, path })}
+            hint={t('cloudSync.folder.pathHint')} error={t('cloudSync.errors.SYNC_FOLDER')} />
+        </div>
+        <Button type="button" variant="outline" onClick={() => { void choose(); }}>
+          <FolderOpen className="size-4 mr-2" aria-hidden="true" />{t('cloudSync.folder.choose')}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{t('cloudSync.folder.conflictNote')}</p>
+    </>;
+  }
   if (target.kind === 'webdav') {
     return <>
       <Field id="cloud-sync-url" label={t('cloudSync.webdavUrl')} type="url" required={enabled}

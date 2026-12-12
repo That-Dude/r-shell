@@ -2757,7 +2757,8 @@
       "SYNC_S3_CREDENTIALS": "Podaj identyfikator klucza i tajny klucz dostępu. Tymczasowe dane wymagają również tokena sesji.",
       "SYNC_S3_ACCESS": "Sprawdź dane dostępowe S3 i uprawnienia do zasobnika. W AWS do wykrycia braku obiektu może być potrzebne uprawnienie s3:ListBucket.",
       "SYNC_S3_RESPONSE": "Magazyn obiektów odrzucił żądanie. Sprawdź adres usługi, zasady zasobnika i zgodność z S3.",
-      "SYNC_WRITE_UNCERTAIN": "Nie można ustalić wyniku zapisu. Odśwież podgląd, aby porównać dane z kopią w chmurze."
+      "SYNC_WRITE_UNCERTAIN": "Nie można ustalić wyniku zapisu. Odśwież podgląd, aby porównać dane z kopią w chmurze.",
+      "SYNC_FOLDER": "Folder nie istnieje, nie jest folderem albo nie można go odczytać lub zapisać. Wybierz istniejący folder z prawem zapisu."
     },
     "fields": {
       "defaultProtocol": "Domyślny protokół",
@@ -2807,6 +2808,13 @@
       "sessionToken": "Token sesji (opcjonalnie)",
       "keepSecret": "Pozostaw pole tajnego klucza puste, aby zachować zapisane dane. Aby je zmienić, podaj nowy klucz i ewentualny token sesji.",
       "savedToken": "Zapisane dane zawierają token sesji. Wprowadzając nowy tajny klucz, podaj odpowiedni nowy token."
+    },
+    "folder": {
+      "name": "Folder lokalny (Dropbox, Syncthing, …)",
+      "path": "Folder",
+      "pathHint": "Istniejący folder, który inne narzędzie synchronizuje między Twoimi komputerami, np. folder w Dropboksie. Zapisywane są w nim tylko zaszyfrowane pliki.",
+      "choose": "Wybierz folder…",
+      "conflictNote": "Jeśli dwa komputery zmienią ustawienia w tej samej chwili, narzędzie synchronizacji może zachować kopię konfliktową zamiast scalić zmiany. Następna synchronizacja na każdym komputerze pobierze zmiany z drugiego."
     }
   },
   "webViewer": {

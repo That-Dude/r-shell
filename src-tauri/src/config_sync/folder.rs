@@ -1,0 +1,201 @@
+//! Sync storage in a local folder, for folders that another tool keeps in
+//! step between machines (Dropbox, Syncthing, iCloud Drive, a network share).
+//!
+//! The files are the same encrypted files the WebDAV and S3 stores hold. The
+//! ETag is the SHA-256 of a file's contents, so a write conditioned on an ETag
+//! fails with `SYNC_STALE` when the file changed since it was read, the same
+//! contract as `If-Match` on a server. Writes go to a temporary file that is
+//! renamed over the target, so a reader (or the sync tool) never sees a
+//! half-written file.
+//!
+//! Unlike a server, a folder cannot stop two machines from writing at the same
+//! moment: a sync tool then keeps one version and a conflicted copy. Each
+//! device still sees a consistent file and merges from it on its next sync.
+
+use super::provider::{ObjectStore, RemoteFile, MAX_WIRE};
+use sha2::{Digest, Sha256};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use tokio::sync::Mutex;
+
+/// The folder is missing, not a folder, or cannot be read or written.
+pub const FOLDER_ERROR: &str = "SYNC_FOLDER";
+
+/// Serialises this process's check-then-replace writes.
+static WRITE_LOCK: Mutex<()> = Mutex::const_new(());
+
+pub struct Folder {
+    directory: PathBuf,
+}
+
+fn etag(body: &[u8]) -> String {
+    let hash: String = Sha256::digest(body)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    format!("\"{hash}\"")
+}
+
+impl Folder {
+    pub fn new(path: &str) -> Result<Self, String> {
+        let directory = PathBuf::from(path.trim());
+        if !directory.is_absolute() || !directory.is_dir() {
+            return Err(FOLDER_ERROR.into());
+        }
+        Ok(Self { directory })
+    }
+
+    /// Only plain file names the sync code uses, never a path.
+    fn file(&self, name: &str) -> Result<PathBuf, String> {
+        let plain = !name.is_empty()
+            && name != "."
+            && name != ".."
+            && !name.contains(['/', '\\'])
+            && Path::new(name).components().count() == 1;
+        if !plain {
+            return Err("SYNC_INVALID_DATA".into());
+        }
+        Ok(self.directory.join(name))
+    }
+
+    async fn current(&self, path: &Path) -> Result<Option<Vec<u8>>, String> {
+        match tokio::fs::read(path).await {
+            Ok(body) if body.len() > MAX_WIRE => Err("SYNC_TOO_LARGE".into()),
+            Ok(body) => Ok(Some(body)),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+            Err(_) => Err(FOLDER_ERROR.into()),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ObjectStore for Folder {
+    async fn read(&self, name: &str) -> Result<Option<RemoteFile>, String> {
+        let Some(body) = self.current(&self.file(name)?).await? else {
+            return Ok(None);
+        };
+        let etag = etag(&body);
+        Ok(Some(RemoteFile {
+            body: String::from_utf8(body).map_err(|_| "SYNC_INVALID_DATA")?,
+            etag,
+        }))
+    }
+
+    async fn write(&self, name: &str, body: String, expected: Option<&str>) -> Result<(), String> {
+        if body.len() > MAX_WIRE {
+            return Err("SYNC_TOO_LARGE".into());
+        }
+        let path = self.file(name)?;
+        let _guard = WRITE_LOCK.lock().await;
+        let current = self.current(&path).await?;
+        let unchanged = match (expected, &current) {
+            (Some(expected), Some(body)) => etag(body) == expected,
+            (None, None) => true,
+            _ => false,
+        };
+        if !unchanged {
+            return Err("SYNC_STALE".into());
+        }
+        // Hidden from the sync tool's point of view until it is complete.
+        let temporary = self
+            .directory
+            .join(format!(".{name}.{}.tmp", super::model::random_id()));
+        let written = async {
+            tokio::fs::write(&temporary, body.as_bytes()).await?;
+            tokio::fs::rename(&temporary, &path).await
+        }
+        .await;
+        if written.is_err() {
+            let _ = tokio::fs::remove_file(&temporary).await;
+            return Err(FOLDER_ERROR.into());
+        }
+        Ok(())
+    }
+
+    async fn delete(&self, name: &str) -> Result<(), String> {
+        let path = self.file(name)?;
+        let _guard = WRITE_LOCK.lock().await;
+        match tokio::fs::remove_file(&path).await {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(FOLDER_ERROR.into()),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder() -> (tempfile::TempDir, Folder) {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = Folder::new(dir.path().to_str().unwrap()).unwrap();
+        (dir, folder)
+    }
+
+    #[test]
+    fn needs_an_existing_absolute_folder() {
+        assert_eq!(Folder::new("relative/dir").err().unwrap(), FOLDER_ERROR);
+        assert_eq!(
+            Folder::new("/definitely/not/here/r-shell").err().unwrap(),
+            FOLDER_ERROR
+        );
+        let (dir, _) = folder();
+        let file = dir.path().join("file");
+        std::fs::write(&file, "x").unwrap();
+        assert!(Folder::new(file.to_str().unwrap()).is_err());
+    }
+
+    #[tokio::test]
+    async fn probe_accepts_conditional_writes() {
+        let (dir, folder) = folder();
+        folder.probe().await.unwrap();
+        // The probe and its temporary files are gone.
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[tokio::test]
+    async fn writes_are_conditional_on_what_was_read() {
+        let (_dir, folder) = folder();
+        assert!(folder.read("state").await.unwrap().is_none());
+        folder.write("state", "one".into(), None).await.unwrap();
+        assert_eq!(
+            folder.write("state", "again".into(), None).await,
+            Err("SYNC_STALE".into())
+        );
+        let first = folder.read("state").await.unwrap().unwrap();
+        folder
+            .write("state", "two".into(), Some(&first.etag))
+            .await
+            .unwrap();
+        // Another device changed it since `first` was read.
+        assert_eq!(
+            folder
+                .write("state", "three".into(), Some(&first.etag))
+                .await,
+            Err("SYNC_STALE".into())
+        );
+        assert_eq!(folder.read("state").await.unwrap().unwrap().body, "two");
+        folder.delete("state").await.unwrap();
+        folder.delete("state").await.unwrap();
+        assert!(folder.read("state").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn names_cannot_leave_the_folder() {
+        let (_dir, folder) = folder();
+        for name in ["../escape", "a/b", "..", "", "/etc/passwd"] {
+            assert!(folder.read(name).await.is_err(), "{name}");
+            assert!(
+                folder.write(name, "x".into(), None).await.is_err(),
+                "{name}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn two_devices_sync_managed_keys_through_a_folder() {
+        let (_dir, folder) = folder();
+        super::super::s3_integration::exercise_managed_keys(&folder).await;
+    }
+}

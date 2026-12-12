@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CloudSyncSection } from '../settings/cloud-sync-section';
 import { refreshSyncStatus } from '@/lib/config-sync/controller';
-import { DEFAULT_SYNC_OPTIONS, type SyncOptions, type SyncStatus } from '@/lib/config-sync/types';
+import { DEFAULT_SYNC_OPTIONS, sameVault, type SyncOptions, type SyncStatus } from '@/lib/config-sync/types';
 
 const { ipc } = vi.hoisted(() => ({ ipc: vi.fn() }));
 vi.mock('@tauri-apps/api/core', async importActual => ({
@@ -66,6 +66,29 @@ describe('S3 settings', () => {
     expect((screen.getByLabelText('Session token (optional)') as HTMLInputElement).value).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(ipc.mock.calls.filter(([cmd]) => cmd === 'config_sync_test')).toHaveLength(1);
+  });
+});
+
+describe('folder settings', () => {
+  it('tests and saves a local folder with no password', async () => {
+    const begin = vi.fn();
+    render(<CloudSyncSection query="" onSync={begin} />);
+    change('Storage provider', 'folder');
+    expect(screen.queryByLabelText('WebDAV application password')).toBeNull();
+    change('Folder', '/Users/me/Dropbox/r-shell');
+    const target = { kind: 'folder', path: '/Users/me/Dropbox/r-shell' };
+    fireEvent.click(screen.getByRole('button', { name: 'Test connection' }));
+    await waitFor(() => expect(ipc).toHaveBeenCalledWith('config_sync_test', { target, auth: null }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings and sync now' }));
+    await waitFor(() => expect(begin).toHaveBeenCalledTimes(1));
+    expect(ipc).toHaveBeenCalledWith('config_sync_configure', { options: { ...DEFAULT_SYNC_OPTIONS, enabled: true, target }, auth: null, passphrase: null });
+  });
+
+  it('treats the same folder with a trailing slash as the same vault', () => {
+    const folder = (path: string) => ({ kind: 'folder' as const, path });
+    expect(sameVault(folder('/sync/r-shell'), folder('/sync/r-shell/'))).toBe(true);
+    expect(sameVault(folder('/sync/a'), folder('/sync/b'))).toBe(false);
+    expect(sameVault(folder('/sync/a'), DEFAULT_SYNC_OPTIONS.target)).toBe(false);
   });
 });
 

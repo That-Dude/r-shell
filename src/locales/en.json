@@ -2675,7 +2675,8 @@
       "SYNC_S3_CREDENTIALS": "Enter an access key ID and its secret access key, including the session token for temporary credentials.",
       "SYNC_S3_ACCESS": "Check the S3 credentials and bucket permissions. On AWS, detecting a missing object can require s3:ListBucket.",
       "SYNC_S3_RESPONSE": "The object storage service rejected the request. Check its endpoint, bucket policy and S3 compatibility.",
-      "SYNC_WRITE_UNCERTAIN": "The upload outcome is unknown. Refresh the preview to compare with the cloud copy."
+      "SYNC_WRITE_UNCERTAIN": "The upload outcome is unknown. Refresh the preview to compare with the cloud copy.",
+      "SYNC_FOLDER": "The folder doesn't exist, isn't a folder, or can't be read or written. Choose an existing folder you can write to."
     },
     "fields": {
       "defaultProtocol": "Default protocol",
@@ -2725,6 +2726,13 @@
       "sessionToken": "Session token (optional)",
       "keepSecret": "Leave the secret key blank to keep the saved credentials. To rotate them, enter the new key and its session token if required.",
       "savedToken": "The saved credentials include a session token. Supply its replacement when entering a new secret key."
+    },
+    "folder": {
+      "name": "Local folder (Dropbox, Syncthing, …)",
+      "path": "Folder",
+      "pathHint": "An existing folder that another tool keeps in step between your machines, such as a folder inside Dropbox. Only encrypted files are written there.",
+      "choose": "Choose folder…",
+      "conflictNote": "If two machines change their settings at the same moment, the sync tool may keep a conflicted copy instead of merging. Each machine's next sync picks up the other's changes."
     }
   },
   "webViewer": {

@@ -1,4 +1,5 @@
 mod crypto;
+mod folder;
 mod managed;
 mod managed_spaces;
 use crate::managed_keys::{Vault, VaultPatch, VaultSnapshot, MUTATION_GATE};
@@ -480,6 +481,7 @@ fn provider_for(
             Ok(Box::new(provider::WebDav::new(url, username, secret)?))
         }
         Target::S3(target) => Ok(Box::new(s3::S3::new(target, secret, token)?)),
+        Target::Folder { path } => Ok(Box::new(folder::Folder::new(path)?)),
     }
 }
 

@@ -16,7 +16,9 @@ export interface S3Target {
   addressing: 'path' | 'virtualHosted';
   accessKeyId: string;
 }
-export type SyncTarget = WebDavTarget | S3Target;
+/** A local folder another tool (Dropbox, Syncthing, …) keeps in step between machines. */
+export type FolderTarget = { kind: 'folder'; path: string };
+export type SyncTarget = WebDavTarget | S3Target | FolderTarget;
 export interface ProviderAuth { secret: string; sessionToken?: string }
 export interface SyncOptions {
   enabled: boolean;
@@ -49,9 +51,17 @@ export const DEFAULT_SYNC_OPTIONS: SyncOptions = {
   enabled: false, paused: false, target: { kind: 'webdav', url: '', username: '' }, credentials: false, managedKeys: false, rememberPassphrase: true,
 };
 
+export const DEFAULT_FOLDER_TARGET: FolderTarget = { kind: 'folder', path: '' };
+
 export const DEFAULT_S3_TARGET: S3Target = {
   kind: 's3', endpoint: '', region: 'us-east-1', bucket: '', prefix: 'r-shell', addressing: 'path', accessKeyId: '',
 };
+
+// Mirror the Rust folder identity: the same path, ignoring trailing separators.
+function sameFolder(left: SyncTarget, right: SyncTarget): boolean {
+  const trim = (value: string) => value.trim().replace(/[/\\]+$/, '');
+  return left.kind === 'folder' && right.kind === 'folder' && trim(left.path) === trim(right.path);
+}
 
 // Mirror the Rust vault identity: the saved passphrase belongs to this location only.
 export function sameVault(left: SyncTarget, right: SyncTarget): boolean {
@@ -60,6 +70,7 @@ export function sameVault(left: SyncTarget, right: SyncTarget): boolean {
   if (left.kind === 'webdav' && right.kind === 'webdav') {
     return left.url === right.url && left.username === right.username;
   }
+  if (left.kind === 'folder' || right.kind === 'folder') return sameFolder(left, right);
   return left.kind === 's3' && right.kind === 's3' && trimEnd(left.endpoint) === trimEnd(right.endpoint)
     && left.region === right.region && left.bucket === right.bucket && trim(left.prefix) === trim(right.prefix)
     && left.addressing === right.addressing;
@@ -71,6 +82,7 @@ export function sameCredentialScope(left: SyncTarget, right: SyncTarget): boolea
   if (left.kind === 'webdav' && right.kind === 'webdav') {
     return left.url === right.url && left.username === right.username;
   }
+  if (left.kind === 'folder' || right.kind === 'folder') return sameFolder(left, right);
   return left.kind === 's3' && right.kind === 's3' && trimSlash(left.endpoint) === trimSlash(right.endpoint)
     && left.accessKeyId === right.accessKeyId && left.addressing === right.addressing
     && (left.addressing === 'path' || left.bucket === right.bucket);

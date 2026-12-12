@@ -28,8 +28,15 @@ impl Default for Options {
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
 pub enum Target {
-    WebDav { url: String, username: String },
+    WebDav {
+        url: String,
+        username: String,
+    },
     S3(S3Target),
+    /// A local folder another tool syncs between machines (`folder.rs`).
+    Folder {
+        path: String,
+    },
 }
 
 impl Default for Target {
@@ -65,6 +72,7 @@ impl Target {
         match self {
             Self::WebDav { url, .. } => url.is_empty(),
             Self::S3(target) => target.endpoint.is_empty(),
+            Self::Folder { path } => path.trim().is_empty(),
         }
     }
 
@@ -88,6 +96,9 @@ impl Target {
                     && a.bucket == b.bucket
                     && a.prefix.trim_matches('/') == b.prefix.trim_matches('/')
                     && a.addressing == b.addressing
+            }
+            (Self::Folder { path: a }, Self::Folder { path: b }) => {
+                a.trim().trim_end_matches(['/', '\\']) == b.trim().trim_end_matches(['/', '\\'])
             }
             _ => false,
         }
