@@ -5,6 +5,8 @@ export interface SyncSnapshot {
   revision: number;
   records: SyncRecords;
   tombstones: string[];
+  /** When each record last changed (ms since the epoch). */
+  modified?: Record<string, number>;
 }
 export type WebDavTarget = { kind: 'webdav'; url: string; username: string };
 export interface S3Target {
@@ -27,6 +29,8 @@ export interface SyncOptions {
   credentials: boolean;
   managedKeys: boolean;
   rememberPassphrase: boolean;
+  /** When both devices changed the same item: ask, or keep the newer change. */
+  conflicts?: 'ask' | 'newest';
 }
 export interface SyncStatus {
   options: SyncOptions;
@@ -43,12 +47,14 @@ export interface SyncPreview {
   upgradeRequired: boolean;
   snapshot: SyncSnapshot;
   conflicts: SyncConflict[];
+  /** Conflicts settled by keeping the newer change, and the side kept. */
+  autoResolved?: SyncChoices;
   changes: Array<{ key: string; name?: string; action: 'add' | 'delete' | 'update'; target: 'local' | 'remote' }>;
 }
 export interface SyncBatch { id: string; snapshot: SyncSnapshot }
 export type SyncChoices = Record<string, 'local' | 'remote'>;
 export const DEFAULT_SYNC_OPTIONS: SyncOptions = {
-  enabled: false, paused: false, target: { kind: 'webdav', url: '', username: '' }, credentials: false, managedKeys: false, rememberPassphrase: true,
+  enabled: false, paused: false, target: { kind: 'webdav', url: '', username: '' }, credentials: false, managedKeys: false, rememberPassphrase: true, conflicts: 'ask',
 };
 
 export const DEFAULT_FOLDER_TARGET: FolderTarget = { kind: 'folder', path: '' };

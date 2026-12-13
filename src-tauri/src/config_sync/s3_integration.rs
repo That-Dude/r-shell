@@ -61,6 +61,8 @@ struct Device {
     path: PathBuf,
     key: [u8; 32],
     records: Records,
+    /// When this device edited each record, as the webview would report it.
+    edited: BTreeMap<String, u64>,
 }
 
 impl Device {
@@ -86,11 +88,19 @@ impl Device {
             path,
             key,
             records,
+            edited: BTreeMap::new(),
         })
     }
 
     async fn preview(&mut self, store: &dyn ObjectStore) -> Result<Preview, String> {
-        prepare(&mut self.runtime, store, &self.key, self.records.clone()).await
+        prepare(
+            &mut self.runtime,
+            store,
+            &self.key,
+            self.records.clone(),
+            self.edited.clone(),
+        )
+        .await
     }
 
     async fn apply(
@@ -356,6 +366,7 @@ async fn two_devices_sync_through_real_s3() {
         managed_keys: false,
         remember_passphrase: true,
         paused: false,
+        conflicts: settings::ConflictPolicy::Ask,
     };
     let race = ".rshell-probe-race";
     exercise_managed_keys(store.as_ref()).await;
@@ -413,6 +424,7 @@ async fn managed_roundtrip(store: &dyn ObjectStore) -> Result<(), String> {
             key,
             path: path.join("state.enc"),
             records: root(),
+            edited: BTreeMap::new(),
         }
     };
     let mut desktop = device("desktop", 11);
@@ -561,4 +573,82 @@ pub(super) async fn exercise_managed_keys(store: &dyn ObjectStore) {
         .unwrap_or_else(|err| std::panic::resume_unwind(err))
         .unwrap();
     cleanup.unwrap();
+}
+
+/// Two devices edit the same record while apart. With the "keep the newest"
+/// policy the later edit wins without a review, in either direction, and a
+/// device without that policy still asks.
+pub(super) async fn exercise_newest_wins(store: &dyn ObjectStore) {
+    let dir = tempfile::tempdir().unwrap();
+    let device = |name: &str, byte, conflicts| Device {
+        runtime: runtime(Stored {
+            options: Options {
+                enabled: true,
+                conflicts,
+                ..Default::default()
+            },
+            passphrase: Some(PHRASE.into()),
+            ..Default::default()
+        }),
+        key: [byte; 32],
+        path: dir.path().join(name).join("state.enc"),
+        records: root(),
+        edited: BTreeMap::new(),
+    };
+    std::fs::create_dir_all(dir.path().join("desktop")).unwrap();
+    std::fs::create_dir_all(dir.path().join("laptop")).unwrap();
+    let newest = settings::ConflictPolicy::Newest;
+    let mut desktop = device("desktop", 31, newest);
+    let mut laptop = device("laptop", 32, newest);
+    let none = BTreeMap::new();
+    let host = |name: &str| json!({"name":"gw","host":name,"username":"u","port":22,"protocol":"SSH","folderId":"$root"});
+    let key = "connections/gw".to_string();
+
+    desktop.records.insert(key.clone(), host("first"));
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    let p = laptop.preview(store).await.unwrap();
+    laptop.apply(store, &p, &none).await.unwrap();
+    assert_eq!(laptop.records[&key]["host"], "first");
+
+    // Offline edits: the laptop's is later, though the desktop syncs first.
+    desktop.records.insert(key.clone(), host("desktop"));
+    desktop.edited.insert(key.clone(), 1_000);
+    laptop.records.insert(key.clone(), host("laptop"));
+    laptop.edited.insert(key.clone(), 2_000);
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    desktop.edited.clear();
+    let p = laptop.preview(store).await.unwrap();
+    assert!(p.conflicts.is_empty(), "the later local edit settles it");
+    assert_eq!(p.auto_resolved.get(&key), Some(&Choice::Local));
+    laptop.apply(store, &p, &none).await.unwrap();
+    laptop.edited.clear();
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    assert_eq!(desktop.records[&key]["host"], "laptop");
+
+    // The other way round: the remote side is newer, so it is kept.
+    desktop.records.insert(key.clone(), host("desktop-late"));
+    desktop.edited.insert(key.clone(), 4_000);
+    laptop.records.insert(key.clone(), host("laptop-early"));
+    laptop.edited.insert(key.clone(), 3_000);
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    let p = laptop.preview(store).await.unwrap();
+    assert_eq!(p.auto_resolved.get(&key), Some(&Choice::Remote));
+    laptop.apply(store, &p, &none).await.unwrap();
+    assert_eq!(laptop.records[&key]["host"], "desktop-late");
+
+    // Without the policy the same situation waits for a choice.
+    laptop.runtime.stored.options.conflicts = settings::ConflictPolicy::Ask;
+    desktop.records.insert(key.clone(), host("d"));
+    desktop.edited.insert(key.clone(), 6_000);
+    laptop.records.insert(key.clone(), host("l"));
+    laptop.edited.insert(key.clone(), 5_000);
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    let p = laptop.preview(store).await.unwrap();
+    assert_eq!(p.conflicts.len(), 1);
+    assert!(p.auto_resolved.is_empty());
 }

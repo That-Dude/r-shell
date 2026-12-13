@@ -152,6 +152,7 @@
     "allow-config-sync-export-storage",
     "allow-config-sync-import-storage",
     "allow-config-sync-prepare",
+    "allow-config-sync-peek",
     "allow-config-sync-commit",
     "allow-config-sync-ack",
     "allow-config-sync-stage-apply",

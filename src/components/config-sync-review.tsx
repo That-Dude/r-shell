@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from './ui/dialog';
 import { Button } from './ui/button';
-import { closeSyncReview, commitSync, discardSyncPreview, getSyncView, openSyncReview, prepareSync, startConfigSync, subscribeSync } from '@/lib/config-sync/controller';
+import { toast } from 'sonner';
+import { closeSyncReview, commitSync, discardSyncPreview, getSyncView, isTransientError, openSyncReview, prepareSync, startConfigSync, subscribeSync } from '@/lib/config-sync/controller';
 import { notify } from '@/lib/notifications';
 import type { SyncChoices, SyncConflict } from '@/lib/config-sync/types';
 
@@ -30,22 +31,54 @@ function ConflictRow({ conflict, choice, onChange, disabled }: { conflict: SyncC
   </fieldset>;
 }
 
+const SYNC_ATTENTION = 'config-sync-attention';
+
 export function ConfigSyncRuntime() {
   const { t, i18n } = useTranslation();
   const state = useSyncExternalStore(subscribeSync, getSyncView, getSyncView);
   const [selected, setSelected] = useState<{ planId: string; choices: SyncChoices }>({ planId: '', choices: {} });
   useEffect(startConfigSync, []);
   const announced = useRef('');
+  // Automatic sync stops for a review or an error that will not clear on its
+  // own. Say so until it is dealt with: the warning stays on screen, and comes
+  // back if the review is closed without settling it.
   useEffect(() => {
     const attention = state.preview && (state.preview.firstSync || state.preview.upgradeRequired || state.preview.conflicts.length > 0);
     const marker = attention ? state.preview!.planId : state.error ?? '';
-    if (!marker || marker === announced.current || state.reviewOpen) return;
+    if (!marker || state.reviewOpen) {
+      toast.dismiss(SYNC_ATTENTION);
+      announced.current = '';
+      return;
+    }
+    if (marker === announced.current) return;
     announced.current = marker;
-    if (attention) notify.warning(t('cloudSync.status.conflict'), {
-      description: t('cloudSync.reviewHint'), action: { label: t('cloudSync.openReview'), onClick: openSyncReview },
-    });
-    else if (state.error) notify.warning(t('cloudSync.status.error'));
-  }, [state.preview, state.error, state.reviewOpen, t]);
+    if (attention) {
+      notify.warning(t('cloudSync.status.conflict'), {
+        id: SYNC_ATTENTION, duration: Infinity,
+        description: `${t('cloudSync.reviewHint')} ${t('cloudSync.stoppedHint')}`,
+        action: { label: t('cloudSync.openReview'), onClick: openSyncReview },
+      });
+    } else if (state.error) {
+      const key = `cloudSync.errors.${state.error.split(':')[0]}`;
+      const reason = (t as unknown as (key: string) => string)(i18n.exists(key) ? key : 'cloudSync.errors.SYNC_UNKNOWN');
+      const stuck = !isTransientError(state.error);
+      notify.warning(t('cloudSync.status.error'), {
+        id: SYNC_ATTENTION,
+        ...(stuck ? {
+          duration: Infinity,
+          description: `${reason} ${t('cloudSync.stoppedHint')}`,
+          action: { label: t('cloudSync.retry'), onClick: () => { void prepareSync(true); } },
+        } : { description: reason }),
+      });
+    }
+  }, [state.preview, state.error, state.reviewOpen, t, i18n]);
+  const resolvedNotice = useRef('');
+  useEffect(() => {
+    const resolved = state.autoResolved;
+    if (!resolved || resolved.id === resolvedNotice.current) return;
+    resolvedNotice.current = resolved.id;
+    notify.info(t('cloudSync.autoResolved', { count: resolved.count }));
+  }, [state.autoResolved, t]);
   const preview = state.preview;
   const choices = selected.planId === preview?.planId ? selected.choices : {};
   const translate = t as unknown as (key: string) => string;

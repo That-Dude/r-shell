@@ -10,6 +10,19 @@ pub struct Options {
     #[serde(default)]
     pub managed_keys: bool,
     pub remember_passphrase: bool,
+    /// What automatic sync does when both devices changed the same item.
+    #[serde(default)]
+    pub conflicts: ConflictPolicy,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum ConflictPolicy {
+    /// Stop and ask the user to choose.
+    #[default]
+    Ask,
+    /// Keep whichever side was changed most recently.
+    Newest,
 }
 
 impl Default for Options {
@@ -21,6 +34,7 @@ impl Default for Options {
             credentials: false,
             managed_keys: false,
             remember_passphrase: true,
+            conflicts: ConflictPolicy::Ask,
         }
     }
 }
@@ -148,6 +162,7 @@ pub fn read_stored_options<'de, D: Deserializer<'de>>(d: D) -> Result<Options, D
             credentials: old.credentials,
             managed_keys: false,
             remember_passphrase: old.remember_passphrase,
+            conflicts: ConflictPolicy::Ask,
         },
     })
 }

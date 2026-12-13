@@ -2631,7 +2631,7 @@
     "never": "Not yet",
     "desktopOnly": "Cloud synchronization is available in the desktop app.",
     "encrypted": "The complete cloud configuration is encrypted before upload.",
-    "retry": "Retry recovery",
+    "retry": "Try again",
     "status": {
       "disabled": "Cloud sync is off",
       "locked": "Enter the sync passphrase to unlock",
@@ -2757,7 +2757,12 @@
       "pathHint": "An existing folder that another tool keeps in step between your machines, such as a folder inside Dropbox. Only encrypted files are written there.",
       "choose": "Choose folder…",
       "conflictNote": "If two machines change their settings at the same moment, the sync tool may keep a conflicted copy instead of merging. Each machine's next sync picks up the other's changes."
-    }
+    },
+    "keepNewest": "Keep the newest change automatically",
+    "keepNewestHint": "When both devices changed the same item, keep the one changed last instead of asking. This relies on each device's clock being right. Changes to the folder structure, and items last changed before this option existed, still ask.",
+    "stoppedHint": "Automatic sync has stopped until this is resolved.",
+    "autoResolved_one": "Kept the newer version of {{count}} item changed on both devices",
+    "autoResolved_other": "Kept the newer version of {{count}} items changed on both devices"
   },
   "webViewer": {
     "back": "Back",

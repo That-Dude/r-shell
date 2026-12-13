@@ -15,20 +15,31 @@ export interface SyncView {
   preview: SyncPreview | null;
   reviewOpen: boolean;
   lastSuccess: string | null;
+  /** The last sync that kept the newer side of some conflicts on its own. */
+  autoResolved: { id: string; count: number } | null;
 }
 const listeners = new Set<() => void>();
-let view: SyncView = { status: null, phase: 'disabled', busy: false, error: null, preview: null, reviewOpen: false, lastSuccess: null };
+let view: SyncView = { status: null, phase: 'disabled', busy: false, error: null, preview: null, reviewOpen: false, lastSuccess: null, autoResolved: null };
 let previewRecords: SyncRecords | null = null;
 let timer: ReturnType<typeof setInterval> | undefined;
 let started = 0;
 let nativeKeyListener: Promise<UnlistenFn | null> | null = null;
 let observedImage: StorageImage | null = null;
 let observedRecords = '';
+let observedMap: SyncRecords | null = null;
 let due = Infinity;
 let pullDue = Infinity;
 let retryAt = 0;
+/** A folder's sync file is checked this often for another device's change. */
+export const FOLDER_CHECK_MS = 15_000;
+let checkDue = 0;
+let checking = false;
+/** The sync file's tag when last seen; undefined until a check records one. */
+let seenTag: string | null | undefined;
 let failures = 0;
 const LAST_SUCCESS = 'rshell-config-sync-last-success';
+/** When this device last changed each record; device-local, cleared once published. */
+export const EDITED_AT = 'rshell-config-sync-edited-at';
 // A terminal, a file editor or a remote desktop takes session input, not configuration.
 const SESSION_INPUT = '.xterm, .cm-editor, [data-remote-desktop-input]';
 
@@ -44,7 +55,26 @@ function errorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return message.startsWith('SYNC_') ? message : 'SYNC_UNKNOWN';
 }
-function isTransientError(code: string): boolean {
+function readEdits(): Record<string, number> {
+  try {
+    const value = JSON.parse(localStorage.getItem(EDITED_AT) ?? '{}') as unknown;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>)
+      .filter((entry): entry is [string, number] => Number.isSafeInteger(entry[1]) && (entry[1] as number) >= 0));
+  } catch { return {}; }
+}
+function writeEdits(edits: Record<string, number>): void {
+  try { localStorage.setItem(EDITED_AT, JSON.stringify(edits)); } catch { /* Only weakens "keep the newest". */ }
+}
+/** Date every record that differs between two captures of this device's configuration. */
+function stampEdits(before: SyncRecords, after: SyncRecords, now: number): void {
+  const edits = readEdits();
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (stable(before[key]) !== stable(after[key])) edits[key] = now;
+  }
+  writeEdits(edits);
+}
+export function isTransientError(code: string): boolean {
   return ['SYNC_NETWORK', 'SYNC_STALE', 'SYNC_WRITE_UNCERTAIN', 'SYNC_RATE_LIMIT'].some(c => code.startsWith(c));
 }
 function fail(error: unknown): void {
@@ -129,7 +159,7 @@ export async function configureSync(options: SyncOptions, auth?: ProviderAuth, p
     }
     update({ status, phase: idlePhase(status), busy: false, error: null, preview: null, reviewOpen: false,
       ...(!status.initialized ? { lastSuccess: null } : {}) });
-    previewRecords = null; observedImage = null; observedRecords = ''; due = Date.now() + 1500; retryAt = 0; failures = 0;
+    previewRecords = null; observedImage = null; observedRecords = ''; observedMap = null; seenTag = undefined; checkDue = 0; due = Date.now() + 1500; retryAt = 0; failures = 0;
   } catch (error) {
     // A rejected draft leaves the active provider and its retry schedule intact.
     update({ busy: false }); throw error;
@@ -173,7 +203,7 @@ export async function prepareSync(manual = true): Promise<void> {
   update({ busy: true, error: null, phase: 'syncing', preview: null });
   try {
     const records = recordsNow();
-    const preview = await invoke<SyncPreview>('config_sync_prepare', { records });
+    const preview = await invoke<SyncPreview>('config_sync_prepare', { records, editedAt: readEdits() });
     previewRecords = records;
     // A platform-specific reserved chord is a conflict even when only one
     // device edited it. Local choices are passed through the same CAS commit.
@@ -229,9 +259,12 @@ export async function commitSync(choices: SyncChoices, automatic = false): Promi
     await invoke('config_sync_finish_apply', { id: batch.id }); journalId = null;
     const now = new Date().toISOString();
     try { localStorage.setItem(LAST_SUCCESS, now); } catch { /* Nonessential status metadata. */ }
-    observedImage = readStorageImage(); observedRecords = stable(recordsNow());
+    observedImage = readStorageImage(); observedMap = recordsNow(); observedRecords = stable(observedMap);
+    writeEdits({}); seenTag = undefined;
     previewRecords = null; failures = 0; retryAt = 0; due = Infinity; pullDue = Date.now() + 300_000;
+    const resolved = Object.keys(preview.autoResolved ?? {}).length;
     update({ phase: 'synced', busy: false, preview: null, reviewOpen: false, lastSuccess: now,
+      ...(resolved ? { autoResolved: { id: batch.id, count: resolved } } : {}),
       status: { ...view.status, initialized: true, lastAppliedId: batch.id } });
     if (stable(before) !== stable(after)) notifyStores();
   } catch (error) {
@@ -255,15 +288,33 @@ function tick(): void {
     const image = readStorageImage();
     if (!observedImage || Object.keys(image).some(key => image[key] !== observedImage?.[key])) {
       observedImage = image;
-      const fingerprint = stable(recordsNow());
+      const current = recordsNow();
+      const fingerprint = stable(current);
       if (fingerprint !== observedRecords && (observedRecords || view.error)) {
         due = now + 10_000;
         if (!view.error?.startsWith('SYNC_RATE_LIMIT')) retryAt = 0;
+        if (observedMap) stampEdits(observedMap, current, now);
       }
-      observedRecords = fingerprint;
+      observedRecords = fingerprint; observedMap = current;
     }
+    if (status.options.target.kind === 'folder') checkFolder(now);
     if (now >= retryAt && now >= Math.min(due, pullDue)) { due = Infinity; pullDue = now + 300_000; void prepareSync(false); }
   } catch (error) { if (view.error !== errorCode(error)) fail(error); }
+}
+/**
+ * Pull soon after another device changes a folder's sync file, instead of at
+ * the next five-minute pull: compare its tag with the one last seen.
+ */
+function checkFolder(now: number): void {
+  if (checking || now < checkDue) return;
+  checking = true; checkDue = now + FOLDER_CHECK_MS;
+  invoke<string | null>('config_sync_peek')
+    .then(tag => {
+      if (seenTag !== undefined && tag !== seenTag) pullDue = Math.min(pullDue, Date.now());
+      seenTag = tag;
+    })
+    .catch(() => { /* The next full sync reports any problem. */ })
+    .finally(() => { checking = false; });
 }
 function vaultChanged(): void {
   due = Date.now() + 10_000;

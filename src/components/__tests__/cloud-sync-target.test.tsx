@@ -133,3 +133,16 @@ describe('saved secrets', () => {
     expect(field('Sync encryption passphrase').placeholder).toBe('');
   });
 });
+
+describe('conflict policy', () => {
+  it('saves "keep the newest change" with the other settings', async () => {
+    render(<CloudSyncSection query="" onSync={vi.fn()} />);
+    const box = screen.getByRole('checkbox', { name: 'Keep the newest change automatically' });
+    expect(box.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings and sync now' }));
+    await waitFor(() => expect(ipc).toHaveBeenCalledWith('config_sync_configure', expect.objectContaining({
+      options: expect.objectContaining({ conflicts: 'newest' }),
+    })));
+  });
+});

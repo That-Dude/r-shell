@@ -549,6 +549,7 @@ pub fn run() {
             config_sync::config_sync_export_storage,
             config_sync::config_sync_import_storage,
             config_sync::config_sync_prepare,
+            config_sync::config_sync_peek,
             config_sync::config_sync_commit,
             config_sync::config_sync_ack,
             config_sync::config_sync_stage_apply,

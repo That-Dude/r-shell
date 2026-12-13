@@ -14,6 +14,11 @@ pub struct Snapshot {
     pub revision: u64,
     pub records: Records,
     pub tombstones: BTreeSet<String>,
+    /// When each record last changed (milliseconds since the Unix epoch,
+    /// the editing device's clock). Lets a conflict keep the newer side.
+    /// Records written by builds before this field carry no time.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub modified: BTreeMap<String, u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -29,6 +34,54 @@ pub struct Conflict {
 pub enum Choice {
     Local,
     Remote,
+}
+
+/// Choices that keep the side changed most recently, for the conflicts where
+/// that is known: both sides have a time, or only this device does (the other
+/// side was written by a build that records no times). A conflict with no
+/// local time, a tie, or the folder structure as a whole is left for review.
+pub fn newest_choices(
+    conflicts: &[Conflict],
+    edited: &BTreeMap<String, u64>,
+    remote: &Snapshot,
+) -> BTreeMap<String, Choice> {
+    conflicts
+        .iter()
+        .filter(|c| c.key != "@relationships")
+        .filter_map(|c| {
+            let local = edited.get(&c.key).copied()?;
+            let choice = match remote.modified.get(&c.key).copied() {
+                None => Choice::Local,
+                Some(remote) if local > remote => Choice::Local,
+                Some(remote) if remote > local => Choice::Remote,
+                Some(_) => return None,
+            };
+            Some((c.key.clone(), choice))
+        })
+        .collect()
+}
+
+/// Record when each of `candidate`'s records changed: a record the remote
+/// already holds keeps the remote's time; one this device changed takes its
+/// local edit time, or `now` when that is unknown.
+pub fn stamp(
+    candidate: &mut Snapshot,
+    remote: &Snapshot,
+    edited: &BTreeMap<String, u64>,
+    now: u64,
+) {
+    candidate.modified = candidate
+        .records
+        .iter()
+        .filter_map(|(key, value)| {
+            let time = if remote.records.get(key) == Some(value) {
+                remote.modified.get(key).copied()
+            } else {
+                Some(edited.get(key).copied().unwrap_or(now))
+            };
+            time.map(|t| (key.clone(), t))
+        })
+        .collect();
 }
 
 pub fn random_id() -> String {
@@ -456,6 +509,84 @@ pub fn merge(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn newest_choices_need_a_local_time_and_a_clear_winner() {
+        let conflict = |key: &str| Conflict {
+            key: key.into(),
+            local: None,
+            remote: None,
+        };
+        let conflicts = [
+            conflict("a"),
+            conflict("b"),
+            conflict("c"),
+            conflict("d"),
+            conflict("e"),
+            conflict("@relationships"),
+        ];
+        let edited = BTreeMap::from([
+            ("a".into(), 5),
+            ("b".into(), 1),
+            ("c".into(), 3),
+            ("d".into(), 2),
+            ("@relationships".into(), 9),
+        ]);
+        let remote = Snapshot {
+            modified: BTreeMap::from([
+                ("a".into(), 1),
+                ("b".into(), 5),
+                ("c".into(), 3),
+                ("e".into(), 4),
+            ]),
+            ..Default::default()
+        };
+        let choices = newest_choices(&conflicts, &edited, &remote);
+        assert_eq!(
+            choices,
+            BTreeMap::from([
+                ("a".into(), Choice::Local),  // local is newer
+                ("b".into(), Choice::Remote), // remote is newer
+                ("d".into(), Choice::Local),  // remote written before times existed
+            ])
+        ); // c ties, e has no local time, the folder structure always asks
+    }
+
+    #[test]
+    fn stamps_keep_remote_times_and_date_local_changes() {
+        let remote = Snapshot {
+            records: Records::from([
+                ("same".into(), json!(1)),
+                ("changed".into(), json!(1)),
+                ("old".into(), json!(1)),
+            ]),
+            modified: BTreeMap::from([("same".into(), 10), ("changed".into(), 10)]),
+            ..Default::default()
+        };
+        let mut candidate = Snapshot {
+            records: Records::from([
+                ("same".into(), json!(1)),
+                ("changed".into(), json!(2)),
+                ("new".into(), json!(1)),
+                ("old".into(), json!(1)),
+            ]),
+            ..Default::default()
+        };
+        stamp(
+            &mut candidate,
+            &remote,
+            &BTreeMap::from([("changed".into(), 20)]),
+            99,
+        );
+        assert_eq!(
+            candidate.modified,
+            BTreeMap::from([
+                ("same".into(), 10),
+                ("changed".into(), 20),
+                ("new".into(), 99)
+            ])
+        ); // "old" predates edit times and stays without one
+    }
     pub fn fixture() -> Snapshot {
         Snapshot {
             version: 1,

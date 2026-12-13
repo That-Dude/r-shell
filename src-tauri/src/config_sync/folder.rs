@@ -230,4 +230,10 @@ mod tests {
         let (_dir, folder) = folder();
         super::super::s3_integration::exercise_managed_keys(&folder).await;
     }
+
+    #[tokio::test]
+    async fn the_newest_edit_wins_a_conflict_when_asked_to() {
+        let (_dir, folder) = folder();
+        super::super::s3_integration::exercise_newest_wins(&folder).await;
+    }
 }

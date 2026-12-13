@@ -113,6 +113,10 @@ export function CloudSyncSection({ query, onSync }: { query: string; onSync: () 
             onCheckedChange={checked => setOptions({ ...options, managedKeys: checked === true })} aria-describedby="cloud-sync-managed-keys-hint" />
             <div><Label htmlFor="cloud-sync-managed-keys">{t('cloudSync.managedKeys')}</Label>
               <p id="cloud-sync-managed-keys-hint" className="text-xs text-muted-foreground mt-1">{t('cloudSync.managedKeysHint')}</p></div></div>
+          <div className="flex gap-3 items-start"><Checkbox id="cloud-sync-newest" checked={options.conflicts === 'newest'}
+            onCheckedChange={checked => setOptions({ ...options, conflicts: checked === true ? 'newest' : 'ask' })} aria-describedby="cloud-sync-newest-hint" />
+            <div><Label htmlFor="cloud-sync-newest">{t('cloudSync.keepNewest')}</Label>
+              <p id="cloud-sync-newest-hint" className="text-xs text-muted-foreground mt-1">{t('cloudSync.keepNewestHint')}</p></div></div>
           <div className="flex gap-3 items-center"><Checkbox id="cloud-sync-paused" checked={options.paused}
             onCheckedChange={checked => setOptions({ ...options, paused: checked === true })} />
             <Label htmlFor="cloud-sync-paused">{t('cloudSync.pause')}</Label></div>

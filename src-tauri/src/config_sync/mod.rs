@@ -12,7 +12,7 @@ mod s3_integration;
 mod settings;
 
 use provider::ObjectStore;
-use settings::{Options, Target};
+use settings::{ConflictPolicy, Options, Target};
 
 use model::{Choice, Conflict, Records, Snapshot};
 use serde::{Deserialize, Serialize};
@@ -78,6 +78,10 @@ struct Plan {
     local: Records,
     remote: Snapshot,
     etag: Option<String>,
+    /// When this device changed each record, from the webview.
+    edited: BTreeMap<String, u64>,
+    /// Conflicts settled by the "keep the newest" policy.
+    auto: BTreeMap<String, Choice>,
 }
 struct Runtime {
     vault: Option<Vault>,
@@ -111,6 +115,8 @@ pub struct Preview {
     snapshot: Snapshot,
     conflicts: Vec<Conflict>,
     changes: Vec<Change>,
+    /// Conflicts the "keep the newest" policy settled, and the side it kept.
+    auto_resolved: BTreeMap<String, Choice>,
 }
 #[derive(Serialize)]
 pub struct Change {
@@ -718,6 +724,7 @@ pub async fn config_sync_prepare(
     app: tauri::AppHandle,
     service: tauri::State<'_, SyncService>,
     records: Records,
+    edited_at: Option<BTreeMap<String, u64>>,
 ) -> Result<Preview, String> {
     let mut lock = service.inner.lock().await;
     let runtime = load(&mut lock, &app)?;
@@ -731,7 +738,14 @@ pub async fn config_sync_prepare(
         return Err("SYNC_DISABLED".into());
     }
     let provider = runtime.stored.provider()?;
-    prepare(runtime, provider.as_ref(), &machine_key(&app)?, records).await
+    prepare(
+        runtime,
+        provider.as_ref(),
+        &machine_key(&app)?,
+        records,
+        edited_at.unwrap_or_default(),
+    )
+    .await
 }
 
 async fn prepare(
@@ -739,6 +753,7 @@ async fn prepare(
     provider: &dyn ObjectStore,
     key: &[u8],
     records: Records,
+    edited: BTreeMap<String, u64>,
 ) -> Result<Preview, String> {
     let phrase = runtime.passphrase.clone().ok_or("SYNC_LOCKED")?;
     runtime.plan = None;
@@ -813,7 +828,7 @@ async fn prepare(
             );
         }
     }
-    let (candidate, conflicts) = managed::merge(
+    let (mut candidate, mut conflicts) = managed::merge(
         runtime.stored.base.as_ref(),
         &local,
         &remote,
@@ -821,6 +836,21 @@ async fn prepare(
         vault.as_ref(),
         runtime.stored.options.credentials,
     );
+    let auto = if runtime.stored.options.conflicts == ConflictPolicy::Newest {
+        model::newest_choices(&conflicts, &edited, &remote)
+    } else {
+        BTreeMap::new()
+    };
+    if !auto.is_empty() {
+        (candidate, conflicts) = managed::merge(
+            runtime.stored.base.as_ref(),
+            &local,
+            &remote,
+            &auto,
+            vault.as_ref(),
+            runtime.stored.options.credentials,
+        );
+    }
     let mut changes = Vec::new();
     for (target, existing) in [("local", &local), ("remote", &remote.records)] {
         let keys: std::collections::BTreeSet<_> = existing
@@ -882,6 +912,7 @@ async fn prepare(
         )?,
         conflicts,
         changes,
+        auto_resolved: auto.clone(),
     };
     runtime.plan = Some(Plan {
         spaces,
@@ -892,8 +923,27 @@ async fn prepare(
         local,
         remote,
         etag,
+        edited,
+        auto,
     });
     Ok(preview)
+}
+
+/// The sync file's current version tag, or `None` when there is none yet. A
+/// cheap way to notice another device's change before preparing a full sync;
+/// the webview uses it for a folder, where reading the file costs nothing.
+#[tauri::command]
+pub async fn config_sync_peek(
+    app: tauri::AppHandle,
+    service: tauri::State<'_, SyncService>,
+) -> Result<Option<String>, String> {
+    let mut lock = service.inner.lock().await;
+    let runtime = load(&mut lock, &app)?;
+    if !runtime.stored.options.enabled {
+        return Ok(None);
+    }
+    let provider = runtime.stored.provider()?;
+    Ok(provider.read(FILE).await?.map(|file| file.etag))
 }
 
 #[tauri::command]
@@ -951,14 +1001,22 @@ async fn commit(
     if records != plan.raw {
         return Err("SYNC_STALE".into());
     }
+    // The user's own choices win over the ones the policy made.
+    let mut selected = plan.auto.clone();
+    selected.extend(choices.iter().map(|(k, c)| (k.clone(), *c)));
     let (mut candidate, conflicts) = managed::merge(
         runtime.stored.base.as_ref(),
         &plan.local,
         &plan.remote,
-        choices,
+        &selected,
         plan.vault.as_ref(),
         runtime.stored.options.credentials,
     );
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
+        .unwrap_or(0);
+    model::stamp(&mut candidate, &plan.remote, &plan.edited, now);
     if candidate.version > plan.remote.version && !allow_upgrade {
         return Err("SYNC_VERSION".into());
     }

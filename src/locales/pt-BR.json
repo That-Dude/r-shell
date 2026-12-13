@@ -2678,7 +2678,7 @@
     "never": "Ainda não realizada",
     "desktopOnly": "A sincronização na nuvem está disponível no aplicativo para computador.",
     "encrypted": "Toda a configuração na nuvem é criptografada antes do envio.",
-    "retry": "Tentar recuperar novamente",
+    "retry": "Tentar novamente",
     "status": {
       "disabled": "Sincronização na nuvem desativada",
       "locked": "Digite a frase secreta para desbloquear",
@@ -2804,7 +2804,13 @@
       "pathHint": "Uma pasta existente que outra ferramenta mantém sincronizada entre seus computadores, como uma pasta dentro do Dropbox. Apenas arquivos criptografados são gravados nela.",
       "choose": "Escolher pasta…",
       "conflictNote": "Se dois computadores alterarem as configurações ao mesmo tempo, a ferramenta de sincronização pode manter uma cópia em conflito em vez de mesclar. A próxima sincronização de cada computador traz as alterações do outro."
-    }
+    },
+    "keepNewest": "Manter automaticamente a alteração mais recente",
+    "keepNewestHint": "Quando os dois dispositivos alteraram o mesmo item, mantém o alterado por último em vez de perguntar. Depende de o relógio de cada dispositivo estar certo. Alterações na estrutura de pastas e itens alterados pela última vez antes desta opção existir ainda perguntam.",
+    "stoppedHint": "A sincronização automática parou até que isto seja resolvido.",
+    "autoResolved_one": "Mantida a versão mais recente de {{count}} item alterado nos dois dispositivos",
+    "autoResolved_many": "Mantida a versão mais recente de {{count}} itens alterados nos dois dispositivos",
+    "autoResolved_other": "Mantida a versão mais recente de {{count}} itens alterados nos dois dispositivos"
   },
   "webViewer": {
     "back": "Voltar",

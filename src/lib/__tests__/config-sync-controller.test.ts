@@ -329,3 +329,66 @@ describe('sync commit coordination', () => {
     expect(saved.jumpHosts).toHaveLength(1); expect(saved.jumpHosts[0].password).toBe('v1:n:local-hop');
   });
 });
+
+describe('keeping the newest change', () => {
+  it('dates each local edit and sends the times with the next sync', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const sync = await controller();
+    const stop = sync.startConfigSync();
+    try {
+      await vi.advanceTimersByTimeAsync(5000); // first sync settles the baseline
+      invoke.mockClear();
+      vi.setSystemTime(1_100_000); // within the 5-minute pull interval
+      localStorage.setItem('sshClientSettings', JSON.stringify({ theme: 'light' }));
+      await vi.advanceTimersByTimeAsync(1100);
+      // Dated by the once-a-second check that noticed it.
+      const edits = JSON.parse(localStorage.getItem(sync.EDITED_AT)!) as Record<string, number>;
+      expect(Object.keys(edits)).toEqual(['settings/theme']);
+      expect(edits['settings/theme']).toBeGreaterThanOrEqual(1_100_000);
+      expect(edits['settings/theme']).toBeLessThanOrEqual(1_101_100);
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect(invoke).toHaveBeenCalledWith('config_sync_prepare', expect.objectContaining({ editedAt: edits }));
+      // Published with the commit, so the times are no longer pending.
+      expect(JSON.parse(localStorage.getItem(sync.EDITED_AT)!)).toEqual({});
+    } finally { stop(); }
+  });
+
+  it('reports how many conflicts it settled on its own', async () => {
+    preview.autoResolved = { 'settings/theme': 'remote' };
+    const sync = await controller();
+    await sync.prepareSync(false);
+    expect(sync.getSyncView().autoResolved).toEqual({ id: 'batch', count: 1 });
+  });
+});
+
+describe('folder sync', () => {
+  it('pulls within seconds of another device changing the file', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    status.options.target = { kind: 'folder', path: '/Users/me/Sync' };
+    let tag = '"one"';
+    const original = invoke.getMockImplementation()!;
+    invoke.mockImplementation(async (command, args) => command === 'config_sync_peek' ? tag : original(command, args));
+    const sync = await controller();
+    const stop = sync.startConfigSync();
+    try {
+      await vi.advanceTimersByTimeAsync(20_000); // first sync, then a check records the tag
+      const prepares = () => invoke.mock.calls.filter(([c]) => c === 'config_sync_prepare').length;
+      const before = prepares();
+      await vi.advanceTimersByTimeAsync(2 * sync.FOLDER_CHECK_MS);
+      expect(prepares()).toBe(before); // unchanged file: no sync
+      tag = '"two"';
+      await vi.advanceTimersByTimeAsync(sync.FOLDER_CHECK_MS + 2000);
+      expect(prepares()).toBe(before + 1);
+    } finally { stop(); }
+  });
+
+  it('does not check other providers this way', async () => {
+    vi.useFakeTimers({ now: 1_000_000 });
+    const sync = await controller();
+    const stop = sync.startConfigSync();
+    try {
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(called('config_sync_peek')).toBe(false);
+    } finally { stop(); }
+  });
+});

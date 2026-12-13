@@ -2713,7 +2713,7 @@
     "never": "Jeszcze nie wykonano",
     "desktopOnly": "Synchronizacja w chmurze jest dostępna w aplikacji komputerowej.",
     "encrypted": "Cała konfiguracja jest szyfrowana przed wysłaniem.",
-    "retry": "Ponów odzyskiwanie",
+    "retry": "Spróbuj ponownie",
     "status": {
       "disabled": "Synchronizacja wyłączona",
       "locked": "Podaj hasło, aby odblokować synchronizację",
@@ -2839,7 +2839,14 @@
       "pathHint": "Istniejący folder, który inne narzędzie synchronizuje między Twoimi komputerami, np. folder w Dropboksie. Zapisywane są w nim tylko zaszyfrowane pliki.",
       "choose": "Wybierz folder…",
       "conflictNote": "Jeśli dwa komputery zmienią ustawienia w tej samej chwili, narzędzie synchronizacji może zachować kopię konfliktową zamiast scalić zmiany. Następna synchronizacja na każdym komputerze pobierze zmiany z drugiego."
-    }
+    },
+    "keepNewest": "Automatycznie zachowuj najnowszą zmianę",
+    "keepNewestHint": "Gdy oba urządzenia zmieniły ten sam element, zachowaj zmieniony jako ostatni zamiast pytać. Wymaga poprawnie ustawionego zegara na każdym urządzeniu. Zmiany struktury folderów oraz elementy zmienione ostatnio przed pojawieniem się tej opcji nadal wymagają wyboru.",
+    "stoppedHint": "Automatyczna synchronizacja jest wstrzymana do czasu rozwiązania problemu.",
+    "autoResolved_one": "Zachowano nowszą wersję {{count}} elementu zmienionego na obu urządzeniach",
+    "autoResolved_few": "Zachowano nowszą wersję {{count}} elementów zmienionych na obu urządzeniach",
+    "autoResolved_many": "Zachowano nowszą wersję {{count}} elementów zmienionych na obu urządzeniach",
+    "autoResolved_other": "Zachowano nowszą wersję {{count}} elementu zmienionego na obu urządzeniach"
   },
   "webViewer": {
     "back": "Wstecz",
