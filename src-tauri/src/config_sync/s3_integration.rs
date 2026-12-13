@@ -652,3 +652,100 @@ pub(super) async fn exercise_newest_wins(store: &dyn ObjectStore) {
     assert_eq!(p.conflicts.len(), 1);
     assert!(p.auto_resolved.is_empty());
 }
+
+async fn change(
+    device: &mut Device,
+    store: &dyn ObjectStore,
+    current: &str,
+    next: &str,
+) -> Result<(), String> {
+    change_passphrase(
+        &mut device.runtime,
+        store,
+        &device.path,
+        &device.key,
+        current.into(),
+        next.into(),
+    )
+    .await
+}
+
+pub(super) async fn exercise_change_passphrase(store: &dyn ObjectStore) {
+    let dir = tempfile::tempdir().unwrap();
+    let device = |name: &str, byte| Device {
+        runtime: runtime(Stored {
+            options: Options {
+                enabled: true,
+                ..Default::default()
+            },
+            passphrase: Some(PHRASE.into()),
+            ..Default::default()
+        }),
+        key: [byte; 32],
+        path: dir.path().join(name).join("state.enc"),
+        records: root(),
+        edited: BTreeMap::new(),
+    };
+    std::fs::create_dir_all(dir.path().join("desktop")).unwrap();
+    std::fs::create_dir_all(dir.path().join("laptop")).unwrap();
+    let mut desktop = device("desktop", 41);
+    let mut laptop = device("laptop", 42);
+    let none = BTreeMap::new();
+    let key = "connections/gw".to_string();
+    let host = |name: &str| json!({"name":"gw","host":name,"username":"u","port":22,"protocol":"SSH","folderId":"$root"});
+    const NEW: &str = "a brand new passphrase";
+
+    desktop.records.insert(key.clone(), host("first"));
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    let p = laptop.preview(store).await.unwrap();
+    laptop.apply(store, &p, &none).await.unwrap();
+    let before = store.read(FILE).await.unwrap().unwrap();
+
+    // Refused: a wrong current passphrase, or the same one again. The file is untouched.
+    assert_eq!(
+        change(&mut desktop, store, "wrong", NEW).await,
+        Err("SYNC_DECRYPT".into())
+    );
+    assert_eq!(
+        change(&mut desktop, store, PHRASE, PHRASE).await,
+        Err("SYNC_SAME_PASSPHRASE".into())
+    );
+    assert_eq!(store.read(FILE).await.unwrap().unwrap().body, before.body);
+
+    change(&mut desktop, store, PHRASE, NEW).await.unwrap();
+    assert_eq!(desktop.runtime.passphrase.as_deref(), Some(NEW));
+    assert_eq!(
+        read_state(&desktop.path, &desktop.key)
+            .unwrap()
+            .passphrase
+            .as_deref(),
+        Some(NEW)
+    );
+    let sealed = store.read(FILE).await.unwrap().unwrap().body;
+    assert!(crypto::decrypt(PHRASE, &sealed).is_err());
+    assert_eq!(
+        crypto::decrypt(NEW, &sealed).unwrap(),
+        crypto::decrypt(PHRASE, &before.body).unwrap(),
+        "only the encryption changed"
+    );
+
+    // The device that changed it carries on syncing without a hitch.
+    let p = desktop.preview(store).await.unwrap();
+    assert!(p.changes.is_empty() && p.conflicts.is_empty());
+
+    // The other device is stopped until it is given the new passphrase,
+    // and its own edit waits rather than being lost.
+    laptop.records.insert(key.clone(), host("laptop"));
+    assert_eq!(
+        laptop.preview(store).await.err(),
+        Some("SYNC_DECRYPT".into())
+    );
+    // What saving the sync settings with the new passphrase does there.
+    laptop.runtime.passphrase = Some(NEW.into());
+    let p = laptop.preview(store).await.unwrap();
+    laptop.apply(store, &p, &none).await.unwrap();
+    let p = desktop.preview(store).await.unwrap();
+    desktop.apply(store, &p, &none).await.unwrap();
+    assert_eq!(desktop.records[&key]["host"], "laptop");
+}

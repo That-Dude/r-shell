@@ -166,6 +166,20 @@ export async function configureSync(options: SyncOptions, auth?: ProviderAuth, p
   }
 }
 
+/** Re-encrypt the shared sync file under a new passphrase. Other devices stop
+ *  with SYNC_DECRYPT until they are given the new one. */
+export async function changeSyncPassphrase(current: string, next: string): Promise<void> {
+  if (view.busy) throw new Error('SYNC_BUSY');
+  update({ busy: true });
+  try {
+    const status = await invoke<SyncStatus>('config_sync_change_passphrase', { current, next });
+    previewRecords = null; seenTag = undefined; checkDue = 0; retryAt = 0; failures = 0;
+    update({ status, phase: idlePhase(status), busy: false, error: null, preview: null, reviewOpen: false });
+  } catch (error) {
+    update({ busy: false }); throw error;
+  }
+}
+
 export async function testSyncConnection(target: SyncTarget, auth?: ProviderAuth): Promise<void> {
   await invoke('config_sync_test', { target, auth: auth ?? null });
 }

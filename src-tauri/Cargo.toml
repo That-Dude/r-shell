@@ -105,6 +105,8 @@ libc = "0.2"
 # Web tab certificate and load-error hooks (web_tabs_linux.rs); the versions
 # wry uses, so the web view handle Tauri returns is the same type.
 [target.'cfg(target_os = "linux")'.dependencies]
+# App lock: idle time and screen-lock state from the desktop (app_lock.rs).
+zbus = "5"
 webkit2gtk = { version = "2.0", features = ["v2_40"] }
 gtk = "0.18"
 

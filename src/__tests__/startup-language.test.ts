@@ -13,6 +13,8 @@ vi.mock('../App', async () => {
   return { default: () => useTranslation().t('common.cancel') };
 });
 vi.mock('../components/config-sync-review', () => ({ ConfigSyncRuntime: () => null }));
+vi.mock('../components/app-lock-screen', () => ({ AppLockScreen: () => null }));
+vi.mock('../lib/app-lock', () => ({ loadAppLock: vi.fn(async () => {}), startAppLockMonitor: vi.fn() }));
 vi.mock('react-dom/client', { spy: true });
 
 afterEach(() => {

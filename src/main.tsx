@@ -11,6 +11,8 @@ import { recoverConfigSync } from './lib/config-sync/controller';
 import { loadCustomFonts } from './lib/custom-fonts';
 import { loadAppearanceSettings } from './lib/terminal-config';
 import { loadEditorConfig } from './lib/editor-config';
+import { loadAppLock, startAppLockMonitor } from './lib/app-lock';
+import { AppLockScreen } from './components/app-lock-screen';
 
 const mode = new URLSearchParams(window.location.search).get("mode");
 async function bootstrap() {
@@ -31,15 +33,18 @@ async function bootstrap() {
     await initialLanguage;
     // Apply the OS preference last so a slow WebView locale cannot override it.
     void applyLanguageFromPreference();
+    // Known before the first paint, so a locked app never shows its contents.
+    await loadAppLock();
     const root = createRoot(target);
     if (mode === 'file-viewer') {
       // The detached file viewer owns CodeMirror and its language packages.
       // Importing it lazily keeps that ~1 MB out of the main window's initial
       // bundle; this window is only created when the user opens a file.
       const { FileViewerWindow } = await import("./FileViewerWindow.tsx");
-      root.render(<FileViewerWindow />);
+      root.render(<><FileViewerWindow /><AppLockScreen /></>);
     } else {
-      root.render(<><App /><ConfigSyncRuntime /></>);
+      root.render(<><App /><ConfigSyncRuntime /><AppLockScreen /></>);
+      startAppLockMonitor();
     }
   } catch {
     // Never let loaders observe a partially restored configuration.

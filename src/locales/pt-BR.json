@@ -649,7 +649,8 @@
         "focusGroup7": "Focar no grupo 7",
         "focusGroup8": "Focar no grupo 8",
         "focusGroup9": "Focar no grupo 9",
-        "switchFilePane": "Alternar painel de arquivos"
+        "switchFilePane": "Alternar painel de arquivos",
+        "lockApp": "Bloquear o r-shell"
       },
       "resetAll": "Restaurar todos",
       "routingDescription": "Os atalhos dependem da área em foco. Busque por ação, tecla ou contexto.",
@@ -2719,7 +2720,7 @@
       "SYNC_RATE_LIMIT": "O serviço de armazenamento solicitou uma pausa. A sincronização será tentada novamente mais tarde.",
       "SYNC_CONDITIONAL_UNSUPPORTED": "Este serviço não aplica as gravações condicionais necessárias para evitar que alterações simultâneas sejam sobrescritas.",
       "SYNC_LOCKED": "Digite a frase secreta de criptografia e salve as configurações de sincronização.",
-      "SYNC_DECRYPT": "A frase secreta está incorreta ou a configuração na nuvem está danificada. Nenhuma configuração foi substituída.",
+      "SYNC_DECRYPT": "A frase secreta está incorreta, foi alterada em outro dispositivo ou a configuração na nuvem está danificada. Se foi alterada, informe a nova e salve. Nenhuma configuração foi substituída.",
       "SYNC_VERSION": "Esta configuração usa um formato ou campo não suportado. Atualize o R-Shell antes de sincronizar.",
       "SYNC_INVALID_DATA": "Falha na validação da configuração. Corrija a configuração afetada antes de sincronizar.",
       "SYNC_LOCAL_STORAGE": "Não foi possível ler ou salvar parte da configuração local. A sincronização foi interrompida para preservar seus dados.",
@@ -2747,7 +2748,9 @@
       "SYNC_S3_ACCESS": "Verifique as credenciais S3 e as permissões do bucket. Na AWS, pode ser necessário ter s3:ListBucket para identificar um objeto ausente.",
       "SYNC_S3_RESPONSE": "O serviço de armazenamento rejeitou a solicitação. Verifique o endpoint, a política do bucket e a compatibilidade com S3.",
       "SYNC_WRITE_UNCERTAIN": "Não foi possível confirmar o envio. Atualize a prévia para comparar com a cópia na nuvem.",
-      "SYNC_FOLDER": "A pasta não existe, não é uma pasta ou não pode ser lida ou gravada. Escolha uma pasta existente em que você possa gravar."
+      "SYNC_FOLDER": "A pasta não existe, não é uma pasta ou não pode ser lida ou gravada. Escolha uma pasta existente em que você possa gravar.",
+      "SYNC_PASSPHRASE_MISMATCH": "As novas frases secretas não coincidem.",
+      "SYNC_SAME_PASSPHRASE": "A nova frase secreta é igual à atual."
     },
     "fields": {
       "defaultProtocol": "Protocolo padrão",
@@ -2810,7 +2813,17 @@
     "stoppedHint": "A sincronização automática parou até que isto seja resolvido.",
     "autoResolved_one": "Mantida a versão mais recente de {{count}} item alterado nos dois dispositivos",
     "autoResolved_many": "Mantida a versão mais recente de {{count}} itens alterados nos dois dispositivos",
-    "autoResolved_other": "Mantida a versão mais recente de {{count}} itens alterados nos dois dispositivos"
+    "autoResolved_other": "Mantida a versão mais recente de {{count}} itens alterados nos dois dispositivos",
+    "changePassphrase": {
+      "open": "Alterar frase secreta",
+      "title": "Alterar a frase secreta da sincronização",
+      "hint": "O arquivo de sincronização compartilhado é criptografado novamente com a nova frase secreta. Suas configurações não mudam. Os outros dispositivos param de sincronizar até que você informe a nova frase secreta nas configurações de sincronização de cada um.",
+      "current": "Frase secreta atual",
+      "next": "Nova frase secreta",
+      "repeat": "Repita a nova frase secreta",
+      "submit": "Alterar frase secreta",
+      "done": "Frase secreta alterada. Informe a nova frase secreta nos outros dispositivos."
+    }
   },
   "webViewer": {
     "back": "Voltar",
@@ -2852,6 +2865,49 @@
       "trusted": "Certificado confiável",
       "trustedDesc": "Você escolheu confiar no certificado deste site (SHA-256 {{fingerprint}}). Clique para deixar de confiar.",
       "forgotten": "O certificado de {{host}} não é mais confiável"
+    }
+  },
+  "appLock": {
+    "screen": {
+      "title": "O r-shell está bloqueado",
+      "password": "Senha",
+      "unlock": "Desbloquear",
+      "checking": "Verificando…"
+    },
+    "settings": {
+      "title": "Bloqueio do aplicativo",
+      "description": "Pedir uma senha quando o r-shell é iniciado, após um período sem uso e quando a tela é bloqueada. As sessões abertas continuam funcionando enquanto ele está bloqueado.",
+      "limits": "O bloqueio cobre as janelas do r-shell; ele não criptografa nada. As senhas salvas são protegidas separadamente pelo chaveiro do sistema.",
+      "turnOn": "Ativar o bloqueio do aplicativo",
+      "turnOff": "Desativar o bloqueio do aplicativo",
+      "change": "Alterar senha",
+      "lockNow": "Bloquear agora",
+      "current": "Senha atual",
+      "password": "Nova senha",
+      "repeat": "Repita a nova senha",
+      "timeout": "Bloquear após ficar sem uso por",
+      "never": "Nunca",
+      "minutes_one": "{{count}} minuto",
+      "minutes_many": "{{count}} minutos",
+      "minutes_other": "{{count}} minutos",
+      "hours_one": "{{count}} hora",
+      "hours_many": "{{count}} horas",
+      "hours_other": "{{count}} horas",
+      "onScreenLock": "Bloquear quando a tela for bloqueada",
+      "forgotten": "Se você esquecer esta senha, exclua o arquivo app-lock.json da pasta de dados do r-shell para desativar o bloqueio. Suas conexões não são afetadas.",
+      "turnedOn": "O bloqueio do aplicativo está ativado.",
+      "turnedOff": "O bloqueio do aplicativo está desativado.",
+      "changed": "Senha alterada.",
+      "saved": "Salvo.",
+      "working": "Processando…"
+    },
+    "errors": {
+      "APP_LOCK_WRONG_PASSWORD": "A senha está incorreta.",
+      "APP_LOCK_STORAGE": "Não é possível ler ou salvar as configurações de bloqueio. Para redefinir o bloqueio, exclua o arquivo app-lock.json da pasta de dados do r-shell.",
+      "APP_LOCK_INVALID": "Digite uma senha de até 1024 caracteres.",
+      "APP_LOCK_NOT_ENABLED": "O bloqueio do aplicativo não está ativado.",
+      "APP_LOCK_MISMATCH": "As novas senhas não coincidem.",
+      "unknown": "Algo deu errado. Tente novamente."
     }
   }
 }

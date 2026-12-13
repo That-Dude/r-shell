@@ -946,6 +946,82 @@ pub async fn config_sync_peek(
     Ok(provider.read(FILE).await?.map(|file| file.etag))
 }
 
+/// Re-encrypt the sync file under a new passphrase. The contents, the space
+/// and its revision stay as they are, so this device's baseline still matches;
+/// other devices fail to decrypt until they are given the new passphrase.
+#[tauri::command]
+pub async fn config_sync_change_passphrase(
+    app: tauri::AppHandle,
+    service: tauri::State<'_, SyncService>,
+    current: String,
+    next: String,
+) -> Result<Status, String> {
+    let mut lock = service.inner.lock().await;
+    let runtime = load(&mut lock, &app)?;
+    ensure_process_lock(runtime, &app)?;
+    if !runtime.stored.options.enabled {
+        return Err("SYNC_DISABLED".into());
+    }
+    let provider = runtime.stored.provider()?;
+    let _guard = MUTATION_GATE.lock().await;
+    change_passphrase(
+        runtime,
+        provider.as_ref(),
+        &state_path(&app)?,
+        &machine_key(&app)?,
+        current,
+        next,
+    )
+    .await?;
+    let current = status(runtime);
+    let _ = app.emit("config-sync-state", &current);
+    Ok(current)
+}
+
+async fn change_passphrase(
+    runtime: &mut Runtime,
+    provider: &dyn ObjectStore,
+    path: &Path,
+    key: &[u8],
+    current: String,
+    next: String,
+) -> Result<(), String> {
+    if current.is_empty() || next.is_empty() {
+        return Err("SYNC_LOCKED".into());
+    }
+    if current == next {
+        return Err("SYNC_SAME_PASSPHRASE".into());
+    }
+    if let Some(file) = provider.read(FILE).await? {
+        let etag = file.etag;
+        let (old, new) = (current.clone(), next.clone());
+        let sealed = tokio::task::spawn_blocking(move || {
+            let snapshot = crypto::decrypt(&old, &file.body)?;
+            crypto::encrypt(&new, &snapshot)
+        })
+        .await
+        .map_err(|_| "SYNC_LOCAL_SECRET")??;
+        // Conditional on what was read: a change from another device in the
+        // meantime is never overwritten with an older copy.
+        provider.write(FILE, sealed, Some(&etag)).await?;
+    } else if runtime.stored.base.is_some() || runtime.stored.pending.is_some() {
+        return Err("SYNC_REMOTE_MISSING".into());
+    } else if runtime.passphrase.as_deref() != Some(current.as_str()) {
+        // Nothing published yet: the current passphrase is only checked
+        // against the one this device holds.
+        return Err("SYNC_DECRYPT".into());
+    }
+    let mut stored = runtime.stored.clone();
+    if stored.options.remember_passphrase {
+        stored.passphrase = Some(next.clone());
+    }
+    runtime.passphrase = Some(next);
+    runtime.plan = None;
+    write_state(path, &stored, key)?;
+    runtime.stored = stored;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn config_sync_commit(
     app: tauri::AppHandle,

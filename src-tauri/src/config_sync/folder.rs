@@ -236,4 +236,10 @@ mod tests {
         let (_dir, folder) = folder();
         super::super::s3_integration::exercise_newest_wins(&folder).await;
     }
+
+    #[tokio::test]
+    async fn a_new_passphrase_reencrypts_the_shared_file() {
+        let (_dir, folder) = folder();
+        super::super::s3_integration::exercise_change_passphrase(&folder).await;
+    }
 }

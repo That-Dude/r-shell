@@ -5326,26 +5326,17 @@ pub(crate) fn master_key(dev_key_path: Option<&std::path::Path>) -> Result<Vec<u
         );
         load_or_create_file_key(path)?
     } else {
-        let entry = keyring::Entry::new(MASTER_KEY_SERVICE, MASTER_KEY_USER)
-            .map_err(|e| format!("Failed to open keychain entry: {e}"))?;
-
-        let key = match entry.get_password() {
-            Ok(stored) => BASE64
-                .decode(stored)
-                .map_err(|e| format!("Stored master key is corrupt: {e}"))?,
-            Err(keyring::Error::NoEntry) => {
+        let key = match keychain_key()? {
+            Some(key) => key,
+            None => {
                 // First use: generate a random 32-byte key and persist it.
                 use rand::Rng;
                 let mut fresh = vec![0u8; 32];
                 rand::rng().fill_bytes(&mut fresh);
-                entry
-                    .set_password(&BASE64.encode(&fresh))
-                    .map_err(|e| format!("Failed to store master key: {e}"))?;
+                store_keychain_key(&fresh)?;
                 fresh
             }
-            Err(e) => return Err(format!("Failed to read master key: {e}")),
         };
-
         if key.len() != 32 {
             return Err("Stored master key has wrong length".to_string());
         }
@@ -5354,6 +5345,94 @@ pub(crate) fn master_key(dev_key_path: Option<&std::path::Path>) -> Result<Vec<u
 
     *cache = Some(key.clone());
     Ok(key)
+}
+
+fn keychain_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(MASTER_KEY_SERVICE, MASTER_KEY_USER)
+        .map_err(|e| format!("Failed to open keychain entry: {e}"))
+}
+
+/// The master key held in the OS keychain, if there is one.
+fn keychain_key() -> Result<Option<Vec<u8>>, String> {
+    match keychain_entry()?.get_password() {
+        Ok(stored) => BASE64
+            .decode(stored)
+            .map(Some)
+            .map_err(|e| format!("Stored master key is corrupt: {e}")),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(e) => Err(format!("Failed to read master key: {e}")),
+    }
+}
+
+fn store_keychain_key(key: &[u8]) -> Result<(), String> {
+    keychain_entry()?
+        .set_password(&BASE64.encode(key))
+        .map_err(|e| format!("Failed to store master key: {e}"))
+}
+
+/// Stores that keep a separate folder while the keychain is bypassed, and
+/// the folder each uses with the keychain.
+const BYPASS_FOLDERS: [(&str, &str); 3] = [
+    ("managed-keys-dev-v1", "managed-keys-v1"),
+    ("managed-backup-dev", "managed-backup"),
+    ("ssh-key-passphrases-dev-v1", "ssh-key-passphrases-v1"),
+];
+
+/// A build that once ran with the keychain bypassed kept its master key in
+/// `dev-master-key.dat` and some stores in their own folders. When it now
+/// uses the keychain, move the key there and the folders across, so every
+/// saved secret still opens. Runs at startup, before any secret is read.
+/// Does nothing without a key file, and changes nothing when the keychain
+/// already holds a different key or a folder is already in use: which key
+/// sealed the data is then unknown.
+pub(crate) fn adopt_file_key(app: &tauri::AppHandle) {
+    if keychain_disabled() {
+        return;
+    }
+    let Ok(dir) = app.path().app_data_dir() else {
+        return;
+    };
+    match adopt_file_key_in(&dir, keychain_key, store_keychain_key) {
+        Ok(true) => tracing::info!("Moved the master key from its file into the OS keychain"),
+        Ok(false) => {}
+        Err(e) => tracing::warn!("Could not move the master key into the OS keychain: {e}"),
+    }
+}
+
+fn adopt_file_key_in(
+    dir: &std::path::Path,
+    read: impl Fn() -> Result<Option<Vec<u8>>, String>,
+    write: impl Fn(&[u8]) -> Result<(), String>,
+) -> Result<bool, String> {
+    let file = dir.join("dev-master-key.dat");
+    if !file.exists() {
+        return Ok(false);
+    }
+    let key = read_file_key(&file)?;
+    let moves: Vec<_> = BYPASS_FOLDERS
+        .iter()
+        .map(|(from, to)| (dir.join(from), dir.join(to)))
+        .filter(|(from, _)| from.exists())
+        .collect();
+    if let Some((_, to)) = moves.iter().find(|(_, to)| to.exists()) {
+        return Err(format!("{} already exists", to.display()));
+    }
+    match read()? {
+        None => {
+            write(&key)?;
+            if read()?.as_deref() != Some(key.as_slice()) {
+                return Err("the keychain did not keep the key".into());
+            }
+        }
+        Some(existing) if existing == key => {}
+        Some(_) => return Err("the keychain already holds a different key".into()),
+    }
+    for (from, to) in moves {
+        std::fs::rename(&from, &to)
+            .map_err(|e| format!("Failed to move {}: {e}", from.display()))?;
+    }
+    std::fs::remove_file(&file).map_err(|e| format!("Failed to remove the key file: {e}"))?;
+    Ok(true)
 }
 
 /// Encrypt a secret with the given master key (AES-256-GCM).
@@ -5527,6 +5606,105 @@ pub async fn forget_ssh_key_passphrase(
 #[cfg(test)]
 mod credential_key_tests {
     use super::*;
+    use std::cell::RefCell;
+
+    /// A keychain stand-in for the key-move tests.
+    struct FakeKeychain(RefCell<Option<Vec<u8>>>, bool);
+    impl FakeKeychain {
+        fn new(key: Option<Vec<u8>>) -> Self {
+            Self(RefCell::new(key), true)
+        }
+        fn adopt(&self, dir: &std::path::Path) -> Result<bool, String> {
+            adopt_file_key_in(
+                dir,
+                || Ok(self.0.borrow().clone()),
+                |key| {
+                    if self.1 {
+                        *self.0.borrow_mut() = Some(key.to_vec());
+                    }
+                    Ok(())
+                },
+            )
+        }
+    }
+
+    fn bypassed_install() -> (tempfile::TempDir, Vec<u8>) {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let key = load_or_create_file_key(&dir.path().join("dev-master-key.dat")).expect("key");
+        for (from, _) in BYPASS_FOLDERS {
+            std::fs::create_dir(dir.path().join(from)).unwrap();
+            std::fs::write(dir.path().join(from).join("data"), from).unwrap();
+        }
+        (dir, key)
+    }
+
+    #[test]
+    fn a_file_key_moves_into_an_empty_keychain_with_its_stores() {
+        let (dir, key) = bypassed_install();
+        let keychain = FakeKeychain::new(None);
+        assert_eq!(keychain.adopt(dir.path()), Ok(true));
+        assert_eq!(keychain.0.borrow().as_deref(), Some(key.as_slice()));
+        assert!(!dir.path().join("dev-master-key.dat").exists());
+        for (from, to) in BYPASS_FOLDERS {
+            assert!(!dir.path().join(from).exists());
+            assert_eq!(
+                std::fs::read_to_string(dir.path().join(to).join("data")).unwrap(),
+                from
+            );
+        }
+        // Nothing is left to move on the next start.
+        assert_eq!(keychain.adopt(dir.path()), Ok(false));
+    }
+
+    #[test]
+    fn an_interrupted_move_finishes_on_the_next_start() {
+        let (dir, key) = bypassed_install();
+        // The key reached the keychain, but the app stopped before the rest.
+        let keychain = FakeKeychain::new(Some(key.clone()));
+        assert_eq!(keychain.adopt(dir.path()), Ok(true));
+        assert!(!dir.path().join("dev-master-key.dat").exists());
+        assert!(dir.path().join("managed-keys-v1").exists());
+    }
+
+    #[test]
+    fn a_different_keychain_key_or_a_used_folder_changes_nothing() {
+        let (dir, key) = bypassed_install();
+        let other = vec![7u8; 32];
+        let keychain = FakeKeychain::new(Some(other.clone()));
+        assert!(keychain.adopt(dir.path()).is_err());
+        assert_eq!(keychain.0.borrow().as_deref(), Some(other.as_slice()));
+        assert_eq!(
+            read_file_key(&dir.path().join("dev-master-key.dat")).unwrap(),
+            key
+        );
+        assert!(dir.path().join("managed-keys-dev-v1").exists());
+
+        let (dir, _) = bypassed_install();
+        std::fs::create_dir(dir.path().join("ssh-key-passphrases-v1")).unwrap();
+        let keychain = FakeKeychain::new(None);
+        assert!(keychain.adopt(dir.path()).is_err());
+        assert!(
+            keychain.0.borrow().is_none(),
+            "checked before touching the keychain"
+        );
+        assert!(dir.path().join("managed-keys-dev-v1").exists());
+        assert!(dir.path().join("dev-master-key.dat").exists());
+    }
+
+    #[test]
+    fn the_key_file_stays_when_the_keychain_does_not_keep_the_key() {
+        let (dir, _) = bypassed_install();
+        let keychain = FakeKeychain(RefCell::new(None), false);
+        assert!(keychain.adopt(dir.path()).is_err());
+        assert!(dir.path().join("dev-master-key.dat").exists());
+        assert!(dir.path().join("managed-keys-dev-v1").exists());
+    }
+
+    #[test]
+    fn no_key_file_means_nothing_to_move() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        assert_eq!(FakeKeychain::new(None).adopt(dir.path()), Ok(false));
+    }
 
     #[test]
     fn dev_builds_bypass_the_keychain() {

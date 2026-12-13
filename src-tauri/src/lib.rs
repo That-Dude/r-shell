@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod acl_tests;
+mod app_lock;
 mod commands;
 mod config_sync;
 mod connection_manager;
@@ -354,6 +355,11 @@ pub fn run() {
             let connection_manager_clone = connection_manager.clone();
             let local_shells = local_shells.clone();
             move |app| {
+                // Before any secret is read: a key kept in a file while the
+                // keychain was bypassed moves into the keychain.
+                commands::adopt_file_key(app.handle());
+                app_lock::init(app.handle());
+
                 // Let the connection manager emit SOCKS proxy list changes
                 connection_manager_clone.set_app_handle(app.handle().clone());
 
@@ -541,6 +547,7 @@ pub fn run() {
         .manage(quit_guard::QuitGuard::default())
         .manage(commands::PendingUpdate::default())
         .manage(config_sync::SyncService::default())
+        .manage(app_lock::AppLockState::default())
         .manage(web_tabs::WebTabs::default())
         .invoke_handler(tauri::generate_handler![
             config_sync::config_sync_status,
@@ -550,6 +557,14 @@ pub fn run() {
             config_sync::config_sync_import_storage,
             config_sync::config_sync_prepare,
             config_sync::config_sync_peek,
+            config_sync::config_sync_change_passphrase,
+            app_lock::app_lock_status,
+            app_lock::app_lock_lock,
+            app_lock::app_lock_set_password,
+            app_lock::app_lock_set_options,
+            app_lock::app_lock_disable,
+            app_lock::app_lock_unlock,
+            app_lock::app_lock_activity,
             config_sync::config_sync_commit,
             config_sync::config_sync_ack,
             config_sync::config_sync_stage_apply,

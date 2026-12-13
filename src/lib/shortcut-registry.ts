@@ -8,7 +8,7 @@ import {
 export type ShortcutCommandId =
   | 'newSession' | 'newLocalTerminal' | 'closeSession' | 'nextTab' | 'previousTab' | 'moveTabLeft' | 'moveTabRight'
   | 'toggleLeftSidebar' | 'toggleBottomPanel' | 'toggleRightSidebar' | 'toggleZenMode'
-  | 'splitRight' | 'splitDown' | 'openSettings' | 'duplicateSession' | 'reconnect'
+  | 'splitRight' | 'splitDown' | 'openSettings' | 'lockApp' | 'duplicateSession' | 'reconnect'
   | 'saveFile' | 'findInEditor' | 'replaceInEditor' | 'goToLine'
   | 'findInTerminal' | 'clearTerminal' | 'detachSession' | 'filterFiles' | 'refreshFiles' | 'transferFiles' | 'syncFiles' | 'switchFilePane'
   | `focusGroup${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
@@ -62,6 +62,7 @@ export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [
   define('transferFiles', 'Mod+Enter', 'files', ['files']),
   define('syncFiles', 'Mod+Shift+S', 'files', ['files']),
   define('openSettings', 'Mod+,', 'app', NAVIGATION, { terminalAlternative: 'Mod+Shift+,' }),
+  define('lockApp', 'Mod+Shift+L', 'app', NAVIGATION),
 ];
 export const SHORTCUT_CATEGORY_ORDER: readonly ShortcutCategory[] = ['tabs', 'editor', 'terminal', 'files', 'layout', 'split', 'app'];
 export type ShortcutBindings = Record<ShortcutCommandId, string>;

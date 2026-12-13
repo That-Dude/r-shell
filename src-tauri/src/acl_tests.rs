@@ -31,6 +31,7 @@ fn registered_commands() -> BTreeSet<String> {
         "config_sync::",
         "local_shell::",
         "web_tabs::",
+        "app_lock::",
     ] {
         let mut rest = lib.as_str();
         while let Some(idx) = rest.find(prefix) {

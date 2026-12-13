@@ -652,7 +652,8 @@
         "focusGroup7": "Przejdź do grupy 7",
         "focusGroup8": "Przejdź do grupy 8",
         "focusGroup9": "Przejdź do grupy 9",
-        "switchFilePane": "Przełącz panel plików"
+        "switchFilePane": "Przełącz panel plików",
+        "lockApp": "Zablokuj r-shell"
       },
       "resetAll": "Przywróć wszystkie",
       "routingDescription": "Skróty działają w obszarze z fokusem. Szukaj według czynności, klawiszy lub kontekstu.",
@@ -2754,7 +2755,7 @@
       "SYNC_RATE_LIMIT": "Usługa zażądała opóźnienia. Synchronizacja zostanie ponowiona później.",
       "SYNC_CONDITIONAL_UNSUPPORTED": "Usługa nie wymusza zapisów warunkowych wymaganych do ochrony równoległych zmian przed nadpisaniem.",
       "SYNC_LOCKED": "Podaj hasło szyfrowania i zapisz ustawienia synchronizacji.",
-      "SYNC_DECRYPT": "Nieprawidłowe hasło lub uszkodzona konfiguracja w chmurze. Konfiguracja nie została zastąpiona.",
+      "SYNC_DECRYPT": "Hasło jest nieprawidłowe, zostało zmienione na innym urządzeniu lub konfiguracja w chmurze jest uszkodzona. Jeśli zostało zmienione, wpisz nowe hasło i zapisz. Konfiguracja nie została zastąpiona.",
       "SYNC_VERSION": "Konfiguracja zawiera nieobsługiwany format lub pole. Zaktualizuj R-Shell przed synchronizacją.",
       "SYNC_INVALID_DATA": "Walidacja konfiguracji nie powiodła się. Popraw konfigurację przed synchronizacją.",
       "SYNC_LOCAL_STORAGE": "Nie można odczytać lub zapisać części konfiguracji lokalnej. Synchronizację zatrzymano, aby zachować dane.",
@@ -2782,7 +2783,9 @@
       "SYNC_S3_ACCESS": "Sprawdź dane dostępowe S3 i uprawnienia do zasobnika. W AWS do wykrycia braku obiektu może być potrzebne uprawnienie s3:ListBucket.",
       "SYNC_S3_RESPONSE": "Magazyn obiektów odrzucił żądanie. Sprawdź adres usługi, zasady zasobnika i zgodność z S3.",
       "SYNC_WRITE_UNCERTAIN": "Nie można ustalić wyniku zapisu. Odśwież podgląd, aby porównać dane z kopią w chmurze.",
-      "SYNC_FOLDER": "Folder nie istnieje, nie jest folderem albo nie można go odczytać lub zapisać. Wybierz istniejący folder z prawem zapisu."
+      "SYNC_FOLDER": "Folder nie istnieje, nie jest folderem albo nie można go odczytać lub zapisać. Wybierz istniejący folder z prawem zapisu.",
+      "SYNC_PASSPHRASE_MISMATCH": "Nowe hasła nie są takie same.",
+      "SYNC_SAME_PASSPHRASE": "Nowe hasło jest takie samo jak obecne."
     },
     "fields": {
       "defaultProtocol": "Domyślny protokół",
@@ -2846,7 +2849,17 @@
     "autoResolved_one": "Zachowano nowszą wersję {{count}} elementu zmienionego na obu urządzeniach",
     "autoResolved_few": "Zachowano nowszą wersję {{count}} elementów zmienionych na obu urządzeniach",
     "autoResolved_many": "Zachowano nowszą wersję {{count}} elementów zmienionych na obu urządzeniach",
-    "autoResolved_other": "Zachowano nowszą wersję {{count}} elementu zmienionego na obu urządzeniach"
+    "autoResolved_other": "Zachowano nowszą wersję {{count}} elementu zmienionego na obu urządzeniach",
+    "changePassphrase": {
+      "open": "Zmień hasło",
+      "title": "Zmień hasło synchronizacji",
+      "hint": "Wspólny plik synchronizacji zostanie ponownie zaszyfrowany nowym hasłem. Twoje ustawienia się nie zmienią. Pozostałe urządzenia przestaną synchronizować, dopóki nie wpiszesz na nich nowego hasła w ustawieniach synchronizacji.",
+      "current": "Obecne hasło",
+      "next": "Nowe hasło",
+      "repeat": "Powtórz nowe hasło",
+      "submit": "Zmień hasło",
+      "done": "Hasło zostało zmienione. Wpisz nowe hasło na pozostałych urządzeniach."
+    }
   },
   "webViewer": {
     "back": "Wstecz",
@@ -2888,6 +2901,51 @@
       "trusted": "Zaufany certyfikat",
       "trustedDesc": "Zaufano certyfikatowi tej witryny (SHA-256 {{fingerprint}}). Kliknij, aby przestać mu ufać.",
       "forgotten": "Certyfikat {{host}} nie jest już zaufany"
+    }
+  },
+  "appLock": {
+    "screen": {
+      "title": "r-shell jest zablokowany",
+      "password": "Hasło",
+      "unlock": "Odblokuj",
+      "checking": "Sprawdzanie…"
+    },
+    "settings": {
+      "title": "Blokada aplikacji",
+      "description": "Pytaj o hasło przy uruchomieniu r-shell, po okresie bezczynności i po zablokowaniu ekranu. Otwarte sesje działają dalej, gdy aplikacja jest zablokowana.",
+      "limits": "Blokada zasłania okna r-shell; niczego nie szyfruje. Zapisane hasła są osobno chronione przez systemowy pęk kluczy.",
+      "turnOn": "Włącz blokadę aplikacji",
+      "turnOff": "Wyłącz blokadę aplikacji",
+      "change": "Zmień hasło",
+      "lockNow": "Zablokuj teraz",
+      "current": "Obecne hasło",
+      "password": "Nowe hasło",
+      "repeat": "Powtórz nowe hasło",
+      "timeout": "Blokuj po braku aktywności przez",
+      "never": "Nigdy",
+      "minutes_one": "{{count}} minuta",
+      "minutes_few": "{{count}} minuty",
+      "minutes_many": "{{count}} minut",
+      "minutes_other": "{{count}} minuty",
+      "hours_one": "{{count}} godzina",
+      "hours_few": "{{count}} godziny",
+      "hours_many": "{{count}} godzin",
+      "hours_other": "{{count}} godziny",
+      "onScreenLock": "Blokuj po zablokowaniu ekranu",
+      "forgotten": "Jeśli zapomnisz tego hasła, usuń plik app-lock.json z folderu danych r-shell, aby wyłączyć blokadę. Nie wpłynie to na Twoje połączenia.",
+      "turnedOn": "Blokada aplikacji jest włączona.",
+      "turnedOff": "Blokada aplikacji jest wyłączona.",
+      "changed": "Hasło zostało zmienione.",
+      "saved": "Zapisano.",
+      "working": "Trwa przetwarzanie…"
+    },
+    "errors": {
+      "APP_LOCK_WRONG_PASSWORD": "Nieprawidłowe hasło.",
+      "APP_LOCK_STORAGE": "Nie można odczytać ani zapisać ustawień blokady. Aby ją zresetować, usuń plik app-lock.json z folderu danych r-shell.",
+      "APP_LOCK_INVALID": "Wpisz hasło o długości do 1024 znaków.",
+      "APP_LOCK_NOT_ENABLED": "Blokada aplikacji nie jest włączona.",
+      "APP_LOCK_MISMATCH": "Nowe hasła nie są takie same.",
+      "unknown": "Coś poszło nie tak. Spróbuj ponownie."
     }
   }
 }

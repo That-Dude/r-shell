@@ -5,6 +5,7 @@ import type { PanelImperativeHandle } from 'react-resizable-panels';
 import { useTranslation } from 'react-i18next';
 import { folderPathFromArg } from './lib/connection-folder';
 import { useLazyTabs } from './lib/use-lazy-tabs';
+import { lockApp } from './lib/app-lock';
 import { isSshTerminalTab, reconcileSessionHealth } from './lib/session-health';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
@@ -1901,6 +1902,7 @@ function AppContent() {
       newSession: () => handleNewTab(),
       newLocalTerminal: () => openLocalTerminal(),
       openSettings: handleOpenSettings,
+      lockApp: () => { void lockApp(); },
       duplicateSession: () => { if (activeTab) void handleDuplicateTab(activeTab.id); },
       reconnect: () => { if (activeTab && activeTab.tabType !== 'editor' && activeTab.tabType !== 'dashboard') void handleReconnect(activeTab.id); },
     }, shortcutBindings),

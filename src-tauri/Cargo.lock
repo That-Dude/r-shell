@@ -5465,6 +5465,7 @@ dependencies = [
  "tracing-subscriber",
  "webkit2gtk",
  "x509-cert",
+ "zbus",
 ]
 
 [[package]]

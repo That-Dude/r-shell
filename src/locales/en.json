@@ -646,7 +646,8 @@
         "focusGroup7": "Focus Group 7",
         "focusGroup8": "Focus Group 8",
         "focusGroup9": "Focus Group 9",
-        "switchFilePane": "Switch File Pane"
+        "switchFilePane": "Switch File Pane",
+        "lockApp": "Lock r-shell"
       },
       "resetAll": "Reset all",
       "routingDescription": "Shortcuts follow the focused area. Search by action, key or context.",
@@ -2672,7 +2673,7 @@
       "SYNC_RATE_LIMIT": "The storage service requested a delay. Synchronization will retry later.",
       "SYNC_CONDITIONAL_UNSUPPORTED": "This service does not enforce the conditional writes needed to prevent concurrent changes from being overwritten.",
       "SYNC_LOCKED": "Enter the sync encryption passphrase and save the sync settings.",
-      "SYNC_DECRYPT": "The passphrase is incorrect or the cloud configuration is damaged. No configuration was replaced.",
+      "SYNC_DECRYPT": "The passphrase is incorrect, was changed on another device, or the cloud configuration is damaged. If it was changed, enter the new passphrase and save. No configuration was replaced.",
       "SYNC_VERSION": "This configuration uses an unsupported format or field. Update R-Shell before synchronizing.",
       "SYNC_INVALID_DATA": "Configuration validation failed. Correct the affected configuration before synchronizing.",
       "SYNC_LOCAL_STORAGE": "Some local configuration cannot be read or saved. Synchronization stopped to preserve your data.",
@@ -2700,7 +2701,9 @@
       "SYNC_S3_ACCESS": "Check the S3 credentials and bucket permissions. On AWS, detecting a missing object can require s3:ListBucket.",
       "SYNC_S3_RESPONSE": "The object storage service rejected the request. Check its endpoint, bucket policy and S3 compatibility.",
       "SYNC_WRITE_UNCERTAIN": "The upload outcome is unknown. Refresh the preview to compare with the cloud copy.",
-      "SYNC_FOLDER": "The folder doesn't exist, isn't a folder, or can't be read or written. Choose an existing folder you can write to."
+      "SYNC_FOLDER": "The folder doesn't exist, isn't a folder, or can't be read or written. Choose an existing folder you can write to.",
+      "SYNC_PASSPHRASE_MISMATCH": "The new passphrases do not match.",
+      "SYNC_SAME_PASSPHRASE": "The new passphrase is the same as the current one."
     },
     "fields": {
       "defaultProtocol": "Default protocol",
@@ -2762,7 +2765,17 @@
     "keepNewestHint": "When both devices changed the same item, keep the one changed last instead of asking. This relies on each device's clock being right. Changes to the folder structure, and items last changed before this option existed, still ask.",
     "stoppedHint": "Automatic sync has stopped until this is resolved.",
     "autoResolved_one": "Kept the newer version of {{count}} item changed on both devices",
-    "autoResolved_other": "Kept the newer version of {{count}} items changed on both devices"
+    "autoResolved_other": "Kept the newer version of {{count}} items changed on both devices",
+    "changePassphrase": {
+      "open": "Change passphrase",
+      "title": "Change sync passphrase",
+      "hint": "The shared sync file is encrypted again under the new passphrase. Your settings are not changed. Each other device stops syncing until you enter the new passphrase in its sync settings.",
+      "current": "Current passphrase",
+      "next": "New passphrase",
+      "repeat": "Repeat new passphrase",
+      "submit": "Change passphrase",
+      "done": "Passphrase changed. Enter the new passphrase on your other devices."
+    }
   },
   "webViewer": {
     "back": "Back",
@@ -2804,6 +2817,47 @@
       "trusted": "Trusted certificate",
       "trustedDesc": "You chose to trust this site's certificate (SHA-256 {{fingerprint}}). Click to stop trusting it.",
       "forgotten": "{{host}}'s certificate is no longer trusted"
+    }
+  },
+  "appLock": {
+    "screen": {
+      "title": "r-shell is locked",
+      "password": "Password",
+      "unlock": "Unlock",
+      "checking": "Checking…"
+    },
+    "settings": {
+      "title": "App lock",
+      "description": "Ask for a password when r-shell starts, after a period without input, and when the screen locks. Open sessions keep running while it is locked.",
+      "limits": "The lock covers r-shell's windows; it does not encrypt anything. Saved passwords are protected separately by the system keychain.",
+      "turnOn": "Turn on app lock",
+      "turnOff": "Turn off app lock",
+      "change": "Change password",
+      "lockNow": "Lock now",
+      "current": "Current password",
+      "password": "New password",
+      "repeat": "Repeat new password",
+      "timeout": "Lock after no input for",
+      "never": "Never",
+      "minutes_one": "{{count}} minute",
+      "minutes_other": "{{count}} minutes",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "onScreenLock": "Lock when the screen locks",
+      "forgotten": "If you forget this password, delete app-lock.json from r-shell's data folder to turn the lock off. Your connections are not affected.",
+      "turnedOn": "App lock is on.",
+      "turnedOff": "App lock is off.",
+      "changed": "Password changed.",
+      "saved": "Saved.",
+      "working": "Working…"
+    },
+    "errors": {
+      "APP_LOCK_WRONG_PASSWORD": "The password is incorrect.",
+      "APP_LOCK_STORAGE": "The app lock settings can't be read or saved. To reset the lock, delete app-lock.json from r-shell's data folder.",
+      "APP_LOCK_INVALID": "Enter a password of up to 1024 characters.",
+      "APP_LOCK_NOT_ENABLED": "App lock is not turned on.",
+      "APP_LOCK_MISMATCH": "The new passwords do not match.",
+      "unknown": "Something went wrong. Try again."
     }
   }
 }

@@ -72,6 +72,7 @@ import { InterfaceSection } from './settings/interface-section';
 import { KeyboardSection } from './settings/keyboard-section';
 import { AdvancedSection } from './settings/advanced-section';
 import { CloudSyncSection } from './settings/cloud-sync-section';
+import { AppLockSection } from './settings/app-lock-section';
 import { getSyncView, openSyncReview, prepareSync } from '@/lib/config-sync/controller';
 import { AUTO, getLanguagePreference, changeLanguage, applyLanguageFromPreference } from '@/lib/i18n';
 
@@ -442,12 +443,15 @@ export function SettingsModal({ open, onOpenChange, onCheckForUpdates, showLocal
         );
       case 'security':
         return (
-          <SecuritySection
-            hostKeyVerification={settings.hostKeyVerification}
-            allowPasswordSaving={settings.allowPasswordSaving}
-            onChange={updateSetting}
-            query={searchQuery}
-          />
+          <>
+            <AppLockSection query={searchQuery} />
+            <SecuritySection
+              hostKeyVerification={settings.hostKeyVerification}
+              allowPasswordSaving={settings.allowPasswordSaving}
+              onChange={updateSetting}
+              query={searchQuery}
+            />
+          </>
         );
       case 'interface':
         return (

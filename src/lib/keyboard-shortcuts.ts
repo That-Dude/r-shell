@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { isAppLocked } from './app-lock';
 import {
   currentPlatformIsMac, getShortcutContext, matchesKeyboardShortcut, parseKeyboardShortcut,
   type ParsedKeyboardShortcut, type ShortcutScope,
@@ -70,6 +71,7 @@ function registerWindowRouter() {
     if (target instanceof Element && !target.closest('[data-shortcut-menu], [role="menu"], [role="dialog"], [role="alertdialog"]')) lastCommandTarget = target;
   };
   const keydown = (event: KeyboardEvent) => {
+    if (isAppLocked()) return;
     if (!focused || document.hidden || event.defaultPrevented || event.isComposing || event.keyCode === 229 || event.getModifierState('AltGraph')) return;
     const context = getShortcutContext(event.target);
     if (context === 'dialog' || context === 'menu' || context === 'recording' || context === 'desktop') return;
@@ -125,6 +127,8 @@ export function focusedFindCommand(fallback: ShortcutCommandId): ShortcutCommand
 }
 
 export function dispatchShortcutCommand(commandId: ShortcutCommandId): boolean {
+  // Menu commands reach a locked window too; nothing runs behind the lock.
+  if (isAppLocked()) return false;
   const context = getShortcutContext();
   if (context === 'dialog' || context === 'recording') return false;
   const commands = candidates().filter(shortcut => shortcut.commandId === commandId && (!shortcut.element || isVisibleCommandTarget(shortcut.element())));

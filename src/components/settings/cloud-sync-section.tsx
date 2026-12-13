@@ -10,6 +10,7 @@ import { configureSync, getSyncView, subscribeSync, testSyncConnection } from '@
 import { DEFAULT_FOLDER_TARGET, DEFAULT_S3_TARGET, DEFAULT_SYNC_OPTIONS, sameCredentialScope, sameVault, type SyncOptions, type SyncTarget } from '@/lib/config-sync/types';
 import { MASK } from '../stored-secret-input';
 import { CloudSyncTargetFields } from './cloud-sync-target-fields';
+import { CloudSyncChangePassphrase } from './cloud-sync-change-passphrase';
 import { settingMatchesQuery } from './shared';
 
 export function CloudSyncSection({ query, onSync }: { query: string; onSync: () => void }) {
@@ -130,6 +131,8 @@ export function CloudSyncSection({ query, onSync }: { query: string; onSync: () 
         {visibleError && <p role="alert" className="text-sm text-destructive">{errorMessage(visibleError)}</p>}
         <p role="status" className="text-sm">{working ? t('cloudSync.busy') : message}</p>
       </form>
+      {saved?.enabled && state.status?.initialized && !draft &&
+        <CloudSyncChangePassphrase disabled={disabled} errorMessage={errorMessage} />}
       <div className="rounded-lg border p-4 space-y-3">
         <p className="text-sm font-medium">{translate(`cloudSync.status.${state.phase}`)}</p>
         <p className="text-xs text-muted-foreground">{t('cloudSync.lastSuccess', { time: state.lastSuccess ? new Date(state.lastSuccess).toLocaleString() : t('cloudSync.never') })}</p>

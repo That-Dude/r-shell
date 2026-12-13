@@ -645,7 +645,8 @@
         "focusGroup7": "切换到第 7 组",
         "focusGroup8": "切换到第 8 组",
         "focusGroup9": "切换到第 9 组",
-        "switchFilePane": "切换文件面板"
+        "switchFilePane": "切换文件面板",
+        "lockApp": "锁定 r-shell"
       },
       "resetAll": "全部恢复默认",
       "routingDescription": "快捷键随焦点所在区域生效，可按操作、按键或场景搜索。",
@@ -2654,7 +2655,7 @@
       "SYNC_RATE_LIMIT": "存储服务要求延迟请求，稍后会重试同步。",
       "SYNC_CONDITIONAL_UNSUPPORTED": "此服务没有正确执行条件写入，无法防止并发修改被覆盖，因此不能启用同步。",
       "SYNC_LOCKED": "请输入同步加密口令并保存同步设置。",
-      "SYNC_DECRYPT": "同步口令不正确，或云端配置已损坏。配置未被替换。",
+      "SYNC_DECRYPT": "同步口令不正确、已在其他设备上更改，或云端配置已损坏。如果口令已更改，请输入新口令并保存。配置未被替换。",
       "SYNC_VERSION": "配置使用了不支持的格式或字段，请更新 R-Shell 后再同步。",
       "SYNC_INVALID_DATA": "配置校验失败，请修正相关配置后再同步。",
       "SYNC_LOCAL_STORAGE": "部分本地配置无法读取或保存，已停止同步以保留数据。",
@@ -2682,7 +2683,9 @@
       "SYNC_S3_ACCESS": "请检查 S3 凭据和存储桶权限。AWS 判断对象是否存在时可能需要 s3:ListBucket 权限。",
       "SYNC_S3_RESPONSE": "对象存储服务拒绝了请求。请检查服务地址、存储桶策略以及 S3 兼容性。",
       "SYNC_WRITE_UNCERTAIN": "上传结果暂时无法确认。请刷新预览以重新比较云端配置。",
-      "SYNC_FOLDER": "该文件夹不存在、不是文件夹，或无法读写。请选择一个你有写入权限的现有文件夹。"
+      "SYNC_FOLDER": "该文件夹不存在、不是文件夹，或无法读写。请选择一个你有写入权限的现有文件夹。",
+      "SYNC_PASSPHRASE_MISMATCH": "两次输入的新口令不一致。",
+      "SYNC_SAME_PASSPHRASE": "新口令与当前口令相同。"
     },
     "fields": {
       "defaultProtocol": "默认协议",
@@ -2743,7 +2746,17 @@
     "keepNewest": "自动保留最新的更改",
     "keepNewestHint": "两台设备更改了同一项目时，保留最后更改的版本而不再询问。这依赖于每台设备的时钟准确。文件夹结构的更改，以及在此选项出现之前最后更改的项目，仍会询问。",
     "stoppedHint": "在解决此问题之前，自动同步已停止。",
-    "autoResolved_other": "已保留 {{count}} 个在两台设备上都更改过的项目的较新版本"
+    "autoResolved_other": "已保留 {{count}} 个在两台设备上都更改过的项目的较新版本",
+    "changePassphrase": {
+      "open": "更改口令",
+      "title": "更改同步口令",
+      "hint": "共享的同步文件将使用新口令重新加密，您的设置不会改变。其他设备在您于其同步设置中输入新口令之前将停止同步。",
+      "current": "当前口令",
+      "next": "新口令",
+      "repeat": "再次输入新口令",
+      "submit": "更改口令",
+      "done": "口令已更改。请在其他设备上输入新口令。"
+    }
   },
   "webViewer": {
     "back": "后退",
@@ -2785,6 +2798,45 @@
       "trusted": "已信任的证书",
       "trustedDesc": "你已选择信任此网站的证书（SHA-256 {{fingerprint}}）。点击可取消信任。",
       "forgotten": "已不再信任 {{host}} 的证书"
+    }
+  },
+  "appLock": {
+    "screen": {
+      "title": "r-shell 已锁定",
+      "password": "密码",
+      "unlock": "解锁",
+      "checking": "正在验证…"
+    },
+    "settings": {
+      "title": "应用锁",
+      "description": "在 r-shell 启动、一段时间无操作以及屏幕锁定时要求输入密码。锁定期间，已打开的会话会继续运行。",
+      "limits": "应用锁只遮盖 r-shell 的窗口，不加密任何内容。已保存的密码由系统钥匙串单独保护。",
+      "turnOn": "开启应用锁",
+      "turnOff": "关闭应用锁",
+      "change": "更改密码",
+      "lockNow": "立即锁定",
+      "current": "当前密码",
+      "password": "新密码",
+      "repeat": "再次输入新密码",
+      "timeout": "无操作多久后锁定",
+      "never": "从不",
+      "minutes_other": "{{count}} 分钟",
+      "hours_other": "{{count}} 小时",
+      "onScreenLock": "屏幕锁定时锁定",
+      "forgotten": "如果忘记此密码，删除 r-shell 数据文件夹中的 app-lock.json 即可关闭应用锁。您的连接不受影响。",
+      "turnedOn": "应用锁已开启。",
+      "turnedOff": "应用锁已关闭。",
+      "changed": "密码已更改。",
+      "saved": "已保存。",
+      "working": "正在处理…"
+    },
+    "errors": {
+      "APP_LOCK_WRONG_PASSWORD": "密码不正确。",
+      "APP_LOCK_STORAGE": "无法读取或保存应用锁设置。要重置应用锁，请删除 r-shell 数据文件夹中的 app-lock.json。",
+      "APP_LOCK_INVALID": "请输入不超过 1024 个字符的密码。",
+      "APP_LOCK_NOT_ENABLED": "应用锁未开启。",
+      "APP_LOCK_MISMATCH": "两次输入的新密码不一致。",
+      "unknown": "出现问题，请重试。"
     }
   }
 }
