@@ -180,6 +180,8 @@ pub(super) async fn rdp_session_loop(
     let mut consecutive_errors;
     let mut loop_iter: u64 = 0;
     let mut pending_resize = PendingResize::default();
+    // Local clipboard text from the viewer, offered after the select below.
+    let mut clipboard_text: Option<String> = None;
     loop {
         let resize_retry_at = pending_resize.retry_at.filter(|_| reactivation.is_none());
         loop_iter += 1;
@@ -318,6 +320,10 @@ pub(super) async fn rdp_session_loop(
                     // Frontend requested a full refresh (frame-stream health
                     // watchdog): push the whole current picture through the
                     // active render mode.
+                    InputCommand::Clipboard(text) => {
+                        clipboard_text = Some(text);
+                        Vec::new()
+                    }
                     InputCommand::FullFrame => {
                         if let Some(frame) = compact_frame(
                             &image,
@@ -481,6 +487,20 @@ pub(super) async fn rdp_session_loop(
                 Vec::new()
             }
         };
+
+        // The clipboard channel answers inside `process`; run the work it
+        // queued, and offer any new local text.
+        if reactivation.is_none() {
+            let (frames, texts) = drive_clipboard(&mut active_stage, clipboard_text.take());
+            for frame in frames {
+                framed.write_all(&frame).await?;
+            }
+            if let Some(ref tx) = info_tx {
+                for text in texts {
+                    let _ = tx.send(DesktopEvent::Clipboard(text));
+                }
+            }
+        }
 
         // Process outputs from active_stage
         if !outputs.is_empty() {
@@ -718,6 +738,69 @@ mod resize_tests {
 /// Compact a rect of `image` into a tight `FrameUpdate`. `DecodedImage::
 /// data_for_rect` returns rows at the full image stride; the frame wire
 /// format (and `NativeRenderer::blit`) expect tightly-packed rows.
+/// Runs the clipboard channel's queued work. Returns the frames to send and
+/// the text the server copied. Absent channel (server without clipboard
+/// redirection): nothing to do.
+fn drive_clipboard(
+    stage: &mut ActiveStage,
+    local: Option<String>,
+) -> (Vec<Vec<u8>>, Vec<String>) {
+    use super::clipboard::{ClipAction, TextClipboard};
+    use ironrdp_cliprdr::CliprdrClient;
+
+    let mut messages = Vec::new();
+    let mut texts = Vec::new();
+    let Some(cliprdr) = stage.get_svc_processor_mut::<CliprdrClient>() else {
+        return (Vec::new(), texts);
+    };
+    if let Some(text) = local {
+        let offer = cliprdr
+            .downcast_backend_mut::<TextClipboard>()
+            .is_some_and(|clip| clip.set_local(text));
+        // Before the channel is ready, `on_ready` offers it.
+        if offer && cliprdr.is_ready() {
+            let formats = cliprdr.downcast_backend::<TextClipboard>().map(|c| c.formats()).unwrap_or_default();
+            messages.push(cliprdr.initiate_copy(&formats));
+        }
+    }
+    // An action can queue more (a refused paste fails locally); bounded.
+    for _ in 0..4 {
+        let actions = cliprdr
+            .downcast_backend_mut::<TextClipboard>()
+            .map(|clip| clip.take_actions())
+            .unwrap_or_default();
+        if actions.is_empty() {
+            break;
+        }
+        for action in actions {
+            messages.push(match action {
+                ClipAction::Advertise => {
+                    let formats = cliprdr.downcast_backend::<TextClipboard>().map(|c| c.formats()).unwrap_or_default();
+                    cliprdr.initiate_copy(&formats)
+                }
+                ClipAction::Fetch(format) => cliprdr.initiate_paste(format),
+                ClipAction::Answer(response) => cliprdr.submit_format_data(response),
+                ClipAction::RemoteText(text) => {
+                    texts.push(text);
+                    continue;
+                }
+            });
+        }
+    }
+
+    let mut frames = Vec::new();
+    for message in messages {
+        match message.map_err(anyhow::Error::from).and_then(|m| {
+            stage.process_svc_processor_messages(m).map_err(anyhow::Error::from)
+        }) {
+            Ok(frame) if !frame.is_empty() => frames.push(frame),
+            Ok(_) => {}
+            Err(error) => tracing::warn!("RDP clipboard: {error:#}"),
+        }
+    }
+    (frames, texts)
+}
+
 fn compact_frame(
     image: &DecodedImage,
     rgba_buf: &mut Vec<u8>,

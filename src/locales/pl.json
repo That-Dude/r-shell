@@ -298,7 +298,14 @@
       "h2560x1440": "2560×1440 (QHD)",
       "retina": "Retina (wysoka szczegółowość)",
       "balancedHint": "Tryb zrównoważony zapewnia czytelny tekst i ogranicza rozdzielczość do 1080p. Stała rozdzielczość nie zmienia się na pełnym ekranie.",
-      "retinaHint": "Używa gęstości pikseli ekranu i żąda odpowiedniego skalowania tekstu w Windows. Wymaga większej przepustowości i mocy obliczeniowej; zależy od obsługi przez serwer."
+      "retinaHint": "Używa gęstości pikseli ekranu i żąda odpowiedniego skalowania tekstu w Windows. Wymaga większej przepustowości i mocy obliczeniowej; zależy od obsługi przez serwer.",
+      "sharedFolder": "Folder udostępniony",
+      "sharedFolderNone": "Brak",
+      "sharedFolderChoose": "Wybierz…",
+      "sharedFolderStop": "Przestań udostępniać",
+      "sharedFolderPickFailed": "Nie udało się otworzyć wyboru folderu",
+      "sharedFolderHint": "Widoczny w Eksploratorze plików Windows jako \\\\tsclient\\{{name}}. Komputer zdalny może odczytywać, zmieniać i usuwać pliki w tym folderze. Ustawienie tylko na tym komputerze.",
+      "sharedFolderNoneHint": "Wybierz folder, którego komputer zdalny użyje jak dysku sieciowego. Ustawienie tylko na tym komputerze."
     },
     "vnc": {
       "trueColor": "Pełny kolor (24-bit)",
@@ -2032,7 +2039,9 @@
     "permissionHint": "Jeśli macOS poprosi o dostęp do sieci lokalnej, wybierz Zezwól. R-Shell będzie ponawiać próbę przez maksymalnie 30 sekund. Jeśli monit się nie pojawi, sprawdź serwer i połączenie sieciowe.",
     "networkUnavailable": "Serwer jest nadal nieosiągalny. W przypadku serwera lokalnego lub maszyny wirtualnej sprawdź Ustawienia systemowe → Prywatność i ochrona → Sieć lokalna → r-shell, a następnie ponownie wybierz Połącz. Sprawdź też, czy serwer działa oraz czy adres, VPN i trasa sieciowa są poprawne.",
     "cancelled": "Anulowano połączenie.",
-    "cancelFailed": "Nie udało się anulować połączenia."
+    "cancelFailed": "Nie udało się anulować połączenia.",
+    "sharedFolderUnavailable": "Nie znaleziono folderu udostępnionego",
+    "sharedFolderUnavailableDesc": "Połączono bez niego: {{path}} nie jest folderem na tym komputerze."
   },
   "rdpSession": {
     "loggedOn": "Zalogowano",

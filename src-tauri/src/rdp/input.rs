@@ -87,6 +87,8 @@ pub enum InputCommand {
         scale_factor: Option<u32>,
     },
     FullFrame,
+    /// Local clipboard text to offer to the server.
+    Clipboard(String),
 }
 
 /// Maps an `InputCommand` to zero or more fast-path input events.
@@ -107,7 +109,9 @@ pub fn map_input(cmd: &InputCommand) -> SmallVec<[FastPathInputEvent; 4]> {
         // session (which knows the remote size) before mapping.
         #[cfg(target_os = "macos")]
         InputCommand::PointerNorm { .. } => SmallVec::new(),
-        InputCommand::Resize { .. } | InputCommand::FullFrame => SmallVec::new(),
+        InputCommand::Resize { .. } | InputCommand::FullFrame | InputCommand::Clipboard(_) => {
+            SmallVec::new()
+        }
     }
 }
 

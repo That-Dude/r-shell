@@ -4532,10 +4532,11 @@ fn matches_exclude(name: &str, patterns: &[String]) -> bool {
 #[tauri::command]
 pub async fn desktop_connect(
     connection_id: String,
-    request: crate::desktop_protocol::DesktopConnectRequest,
+    mut request: crate::desktop_protocol::DesktopConnectRequest,
     on_progress: tauri::ipc::Channel<crate::desktop_protocol::DesktopConnectProgress>,
     state: State<'_, Arc<ConnectionManager>>,
 ) -> Result<crate::desktop_protocol::DesktopConnectResponse, String> {
+    let shared_folder_unavailable = request.resolve_shared_folder();
     tracing::info!(
         "Desktop connect: {} ({}) to {}:{}",
         connection_id,
@@ -4555,7 +4556,11 @@ pub async fn desktop_connect(
         .await
         .map_err(|e| e.to_string())?;
 
-    Ok(crate::desktop_protocol::DesktopConnectResponse { width, height })
+    Ok(crate::desktop_protocol::DesktopConnectResponse {
+        width,
+        height,
+        shared_folder_unavailable,
+    })
 }
 
 /// Disconnect a remote desktop session

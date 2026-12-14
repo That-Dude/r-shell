@@ -187,6 +187,9 @@ pub struct DesktopConnectRequest {
     pub desktop_scale_factor: Option<u32>,
     /// VNC color depth: 24, 16, or 8
     pub color_depth: Option<u8>,
+    /// RDP: a local folder the server sees as `\\tsclient\<folder name>`.
+    #[serde(default)]
+    pub shared_folder: Option<String>,
     /// Proxy options for VNC.
     #[serde(flatten)]
     pub proxy: ProxyRequest,
@@ -197,6 +200,9 @@ pub struct DesktopConnectRequest {
 pub struct DesktopConnectResponse {
     pub width: u16,
     pub height: u16,
+    /// The requested shared folder is not a folder on this computer, so the
+    /// session started without it.
+    pub shared_folder_unavailable: bool,
 }
 
 // ---------------------------------------------------------------------------
@@ -213,6 +219,8 @@ pub struct RdpConfig {
     pub width: u16,
     pub height: u16,
     pub desktop_scale_factor: u32,
+    /// Absolute path of an existing local folder to redirect as a drive.
+    pub shared_folder: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -248,6 +256,27 @@ impl DesktopConnectRequest {
             width: w,
             height: h,
             desktop_scale_factor: self.desktop_scale_factor.unwrap_or(100).clamp(100, 500),
+            shared_folder: self.shared_folder.clone(),
+        }
+    }
+
+    /// Replaces the shared folder with its resolved absolute path, or drops
+    /// it when it is not an existing folder (moved, deleted, or a setting
+    /// from before it was renamed). Returns whether one was dropped.
+    pub fn resolve_shared_folder(&mut self) -> bool {
+        let Some(requested) = self.shared_folder.take().filter(|p| !p.trim().is_empty()) else {
+            return false;
+        };
+        let path = std::path::Path::new(&requested);
+        match path.canonicalize() {
+            Ok(resolved) if path.is_absolute() && resolved.is_dir() => {
+                self.shared_folder = Some(resolved.to_string_lossy().into_owned());
+                false
+            }
+            _ => {
+                tracing::warn!("RDP shared folder unavailable: {requested}");
+                true
+            }
         }
     }
 
@@ -277,7 +306,35 @@ mod display_tests {
             resolution: resolution.map(str::to_string),
             desktop_scale_factor: scale,
             color_depth: None,
+            shared_folder: None,
             proxy: ProxyRequest::default(),
+        }
+    }
+
+    #[test]
+    fn a_shared_folder_resolves_to_an_existing_folder_or_is_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Shared");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(dir.path().join("file.txt"), "x").unwrap();
+        let resolve = |path: Option<String>| {
+            let mut request = request(None, None);
+            request.shared_folder = path;
+            let dropped = request.resolve_shared_folder();
+            (dropped, request.shared_folder.clone(), request.to_rdp_config().shared_folder)
+        };
+
+        let canonical = folder.canonicalize().unwrap().to_string_lossy().into_owned();
+        let with_dots = folder.join("..").join("Shared").to_string_lossy().into_owned();
+        assert_eq!(resolve(Some(with_dots)), (false, Some(canonical.clone()), Some(canonical)));
+        assert_eq!(resolve(None), (false, None, None));
+        assert_eq!(resolve(Some("  ".into())), (false, None, None));
+        for unusable in [
+            dir.path().join("missing").to_string_lossy().into_owned(),
+            dir.path().join("file.txt").to_string_lossy().into_owned(),
+            "Shared".into(),
+        ] {
+            assert_eq!(resolve(Some(unusable)), (true, None, None));
         }
     }
     #[test]

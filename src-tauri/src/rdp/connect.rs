@@ -424,7 +424,8 @@ fn build_ironrdp_config(cfg: &RdpConfig, enable_credssp: bool, enable_tls: bool)
 }
 
 /// Build a `ClientConnector` with the Display Control dynamic virtual channel
-/// registered, enabling server-side display resize via `encode_resize`.
+/// registered, enabling server-side display resize via `encode_resize`, and
+/// the clipboard channel for text copy and paste.
 fn new_connector(
     config: &RdpConfig,
     client_addr: SocketAddr,
@@ -434,7 +435,7 @@ fn new_connector(
     use ironrdp_displaycontrol::client::DisplayControlClient;
     use ironrdp_dvc::DrdynvcClient;
 
-    ClientConnector::new(
+    let connector = ClientConnector::new(
         build_ironrdp_config(config, enable_credssp, enable_tls),
         client_addr,
     )
@@ -442,11 +443,90 @@ fn new_connector(
         DrdynvcClient::new()
             .with_dynamic_channel(DisplayControlClient::new(|_caps| Ok(Vec::new()))),
     )
+    .with_static_channel(ironrdp_cliprdr::CliprdrClient::new(Box::new(
+        super::clipboard::TextClipboard::default(),
+    )));
+    match config.shared_folder.as_deref() {
+        Some(folder) => with_shared_folder(connector, folder),
+        None => connector,
+    }
+}
+
+/// The device id of the shared folder, the only redirected device.
+const SHARED_FOLDER_DEVICE_ID: u32 = 1;
+
+/// Redirects `folder` as a drive the server shows as `\\tsclient\<name>`.
+/// Windows starts drive redirection only for a client that also offers the
+/// sound channel; it carries no audio, since playback stays on the server.
+#[cfg(unix)]
+fn with_shared_folder(connector: ClientConnector, folder: &str) -> ClientConnector {
+    use ironrdp_rdpdr::Rdpdr;
+    use ironrdp_rdpdr_native::backend::NixRdpdrBackend;
+    use ironrdp_rdpsnd::client::{NoopRdpsndBackend, Rdpsnd};
+
+    let name = shared_folder_name(folder);
+    tracing::info!("RDP shared folder {folder:?} as \\\\tsclient\\{name}");
+    connector
+        .with_static_channel(Rdpsnd::new(Box::new(NoopRdpsndBackend)))
+        .with_static_channel(
+            Rdpdr::new(Box::new(NixRdpdrBackend::new(folder.to_owned())), "r-shell".to_owned())
+                .with_drives(Some(vec![(SHARED_FOLDER_DEVICE_ID, name)])),
+        )
+}
+
+#[cfg(not(unix))]
+fn with_shared_folder(connector: ClientConnector, _folder: &str) -> ClientConnector {
+    tracing::warn!("RDP shared folders are not supported on this platform");
+    connector
+}
+
+/// The folder's own name, or "r-shell" for a root folder.
+fn shared_folder_name(folder: &str) -> String {
+    std::path::Path::new(folder)
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "r-shell".to_owned())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn a_shared_folder_adds_the_drive_and_sound_channels_and_nothing_else_does() {
+        let config = |shared_folder: Option<&str>| RdpConfig {
+            host: "unused.test".into(),
+            port: 3389,
+            username: "test".into(),
+            password: String::new(),
+            domain: None,
+            width: 640,
+            height: 480,
+            desktop_scale_factor: 100,
+            shared_folder: shared_folder.map(str::to_owned),
+        };
+        let addr: SocketAddr = "127.0.0.1:0".parse().unwrap();
+        let channels = |folder| {
+            let connector = new_connector(&config(folder), addr, true, true);
+            let set = &connector.static_channels;
+            (
+                set.get_by_type::<ironrdp_cliprdr::CliprdrClient>().is_some(),
+                set.get_by_type::<ironrdp_rdpdr::Rdpdr>().is_some(),
+                set.get_by_type::<ironrdp_rdpsnd::client::Rdpsnd>().is_some(),
+            )
+        };
+        assert_eq!(channels(None), (true, false, false));
+        assert_eq!(channels(Some("/tmp/Shared")), (true, true, true));
+    }
+
+    #[test]
+    fn the_drive_is_named_after_its_folder() {
+        assert_eq!(shared_folder_name("/Users/me/Downloads"), "Downloads");
+        assert_eq!(shared_folder_name("/home/me/Work Files/"), "Work Files");
+        assert_eq!(shared_folder_name("/"), "r-shell");
+    }
 
     #[test]
     fn advertises_a_resize_capable_client_build_to_xrdp() {
@@ -475,6 +555,7 @@ mod tests {
                 width: 720,
                 height: 1280,
                 desktop_scale_factor: scale,
+                shared_folder: None,
             };
             let config = build_ironrdp_config(&cfg, true, true);
             let layout = DisplayControlMonitorLayout::new_single_primary_monitor(
@@ -868,6 +949,7 @@ mod tests {
                 width: 640,
                 height: 480,
                 desktop_scale_factor: 100,
+                shared_folder: None,
             },
             true,
             true,

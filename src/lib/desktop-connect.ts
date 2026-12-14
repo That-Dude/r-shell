@@ -9,7 +9,7 @@ import { buildProxyConnectFields, type ProxyConnectFields, type ProxyConnectSour
 
 type DesktopConnectSource = Pick<ConnectionData,
   'host' | 'port' | 'protocol' | 'username' | 'password' | 'domain' | 'rdpResolution' | 'vncColorDepth'
-> & ProxyConnectSource;
+> & Partial<Pick<ConnectionData, 'rdpSharedFolder'>> & ProxyConnectSource;
 
 interface DesktopConnectRequest extends Partial<ProxyConnectFields> {
   host: string;
@@ -21,6 +21,7 @@ interface DesktopConnectRequest extends Partial<ProxyConnectFields> {
   resolution: string;
   desktop_scale_factor: number;
   color_depth: number;
+  shared_folder: string | null;
 }
 
 export function buildDesktopConnectRequest(source: DesktopConnectSource): DesktopConnectRequest {
@@ -34,6 +35,7 @@ export function buildDesktopConnectRequest(source: DesktopConnectSource): Deskto
     domain: source.domain || null,
     ...rdpConnectDisplay(source.rdpResolution),
     color_depth: source.vncColorDepth ? Number.parseInt(source.vncColorDepth, 10) : 24,
+    shared_folder: protocol === 'rdp' && source.rdpSharedFolder ? source.rdpSharedFolder : null,
     ...(protocol === 'vnc' ? buildProxyConnectFields(source) : {}),
   };
 }
@@ -88,7 +90,15 @@ export async function desktopConnect(args: DesktopConnectArgs): Promise<{ width:
     }
   };
   try {
-    return await invoke<{ width: number; height: number }>('desktop_connect', { ...args, onProgress });
+    const result = await invoke<{ width: number; height: number; shared_folder_unavailable?: boolean }>(
+      'desktop_connect', { ...args, onProgress },
+    );
+    if (result.shared_folder_unavailable) {
+      notify.warning(i18n.t('desktopConnect.sharedFolderUnavailable'), {
+        description: i18n.t('desktopConnect.sharedFolderUnavailableDesc', { path: args.request.shared_folder ?? '' }),
+      });
+    }
+    return { width: result.width, height: result.height };
   } catch (error) {
     // Tauri rejects with strings. Normalize them so all callers, including
     // reconnect, preserve the diagnostic instead of showing "unexpected error".

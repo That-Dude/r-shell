@@ -87,6 +87,9 @@ export interface ConnectionData extends SshExtendedOptions {
   domain?: string;
   rdpResolution?: string;
   rdpScalingMode?: RdpScalingPreference;
+  /** RDP: local folder shared with the server. A path on this device, so
+   *  cloud sync neither uploads nor replaces it. */
+  rdpSharedFolder?: string;
   /** The most recent toolbar selection in Remember Last Used mode. */
   rdpLastScalingMode?: DesktopScalingMode;
   // VNC-specific

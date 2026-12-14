@@ -327,7 +327,7 @@ export function buildStorageImage(snapshot: SyncSnapshot, before: StorageImage, 
     const same = previous && authBinding(previous, oldProfiles) === authBinding(row, newProfiles);
     const merged: Row = { ...shared, ...(keyRequirements ? { syncKeyRequirements: keyRequirements } : {}), id: identity, createdAt: previous?.createdAt ?? new Date().toISOString(),
       ...(prefix === 'connections' ? { folder: folderPath(records, text(row.folderId)) } : { updatedAt: previous?.updatedAt ?? new Date().toISOString() }),
-      ...(previous ? pick(previous, ['lastConnected', 'rdpLastScalingMode']) : {}), ...(same ? device(previous, ended.target) : {}) };
+      ...(previous ? pick(previous, ['lastConnected', 'rdpLastScalingMode', 'rdpSharedFolder']) : {}), ...(same ? device(previous, ended.target) : {}) };
     if (ended.tunnel) delete merged.tunnelKeyPath;
     if (row.jumpHosts !== undefined) merged.jumpHosts = array(row.jumpHosts).map((hop, index) => ({ ...hop,
       ...(same ? device(array(previous.jumpHosts ?? [])[index] ?? {}, ended.hops[index] === true) : {}) }));

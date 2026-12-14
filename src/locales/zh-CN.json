@@ -296,7 +296,14 @@
       "h2560x1440": "2560×1440（2K）",
       "retina": "Retina（高精细度）",
       "balancedHint": "自动均衡模式保持文字易读，分辨率最高为 1080p。固定分辨率在全屏时保持不变。",
-      "retinaHint": "使用显示器的像素密度，并请求匹配的 Windows 文字缩放。需要更多带宽和处理资源，效果取决于服务器支持。"
+      "retinaHint": "使用显示器的像素密度，并请求匹配的 Windows 文字缩放。需要更多带宽和处理资源，效果取决于服务器支持。",
+      "sharedFolder": "共享文件夹",
+      "sharedFolderNone": "无",
+      "sharedFolderChoose": "选择…",
+      "sharedFolderStop": "停止共享",
+      "sharedFolderPickFailed": "无法打开文件夹选择器",
+      "sharedFolderHint": "在 Windows 文件资源管理器中显示为 \\\\tsclient\\{{name}}。远程计算机可以读取、更改和删除此文件夹中的文件。仅在此计算机上设置。",
+      "sharedFolderNoneHint": "选择一个文件夹，供远程计算机像网络驱动器一样使用。仅在此计算机上设置。"
     },
     "vnc": {
       "trueColor": "真彩色（24 位）",
@@ -1959,7 +1966,9 @@
     "permissionHint": "如果 macOS 询问是否允许访问本地网络，请选择“允许”。R-Shell 将在 30 秒内自动重试。如果没有出现提示，请检查服务器和网络连接。",
     "networkUnavailable": "仍无法访问服务器。如果连接的是本地服务器或虚拟机，请检查“系统设置 → 隐私与安全性 → 本地网络 → r-shell”，然后再次点击连接。同时请确认服务器已启动，地址、VPN 和网络路由正确。",
     "cancelled": "连接已取消。",
-    "cancelFailed": "无法取消连接。"
+    "cancelFailed": "无法取消连接。",
+    "sharedFolderUnavailable": "未找到共享文件夹",
+    "sharedFolderUnavailableDesc": "已在不共享的情况下连接：{{path}} 不是此计算机上的文件夹。"
   },
   "rdpSession": {
     "loggedOn": "已登录",

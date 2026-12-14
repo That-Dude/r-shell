@@ -77,6 +77,15 @@ describe('portable configuration projection', () => {
     expect(JSON.parse(after['r-shell-connections']!)[0]).toMatchObject({ rdpScalingMode: 'fit', rdpLastScalingMode: 'native' });
   });
 
+  it('keeps the RDP shared folder on this device: never uploaded, kept through a remote edit', () => {
+    localStorage.setItem('r-shell-connections', JSON.stringify([{ ...conn(), protocol: 'RDP', rdpSharedFolder: '/Users/me/Downloads' }]));
+    const before = readStorageImage(); const records = captureConfig(before);
+    expect(records['connections/a']).not.toHaveProperty('rdpSharedFolder');
+    (records['connections/a'] as Record<string, unknown>).name = 'Renamed elsewhere';
+    const after = buildStorageImage(snapshot(records), before, false);
+    expect(JSON.parse(after['r-shell-connections']!)[0]).toMatchObject({ name: 'Renamed elsewhere', rdpSharedFolder: '/Users/me/Downloads' });
+  });
+
   it('round trips all defaults without change and preserves device-only preferences', () => {
     localStorage.setItem('sshClientSettings', JSON.stringify({ autostart: true, hostKeyVerification: false, updateProxy: 'http://127.0.0.1:8080' }));
     const before = readStorageImage(); const records = captureConfig(before);

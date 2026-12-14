@@ -225,6 +225,48 @@ describe('DesktopViewer window-fit scaling', () => {
     expect(lifecycle.invoke.mock.calls.some(([name]) => name === 'desktop_set_clipboard')).toBe(false);
   });
 
+  it('offers local text to RDP on focus once, and never offers back what the server copied', async () => {
+    lifecycle.readClipboard.mockResolvedValue('local text');
+    const view = render(<DesktopViewer {...viewerProps()} />);
+    await measure(800, 450);
+    const desktop = view.container.querySelector<HTMLElement>('[data-remote-desktop-input]')!;
+    const offers = () => lifecycle.invoke.mock.calls
+      .filter(([name]) => name === 'desktop_set_clipboard').map(([, args]) => args);
+    expect(document.activeElement).toBe(desktop);
+    expect(offers()).toEqual([{ connectionId: 'conn-1', text: 'local text' }]);
+
+    // Same text again: nothing new to offer.
+    await act(async () => { desktop.blur(); desktop.focus(); });
+    expect(offers()).toHaveLength(1);
+
+    // The server copied text; it lands on the local clipboard and must not bounce back.
+    const ws = FakeWebSocket.instances[0];
+    await act(async () => {
+      ws.onmessage?.({ data: JSON.stringify({ type: 'ClipboardUpdate', connection_id: 'conn-1', text: 'remote text' }) });
+    });
+    lifecycle.readClipboard.mockResolvedValue('remote text');
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(offers()).toHaveLength(1);
+
+    // A later local copy is offered when the window comes back.
+    lifecycle.readClipboard.mockResolvedValue('copied elsewhere');
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(offers()).toEqual([
+      { connectionId: 'conn-1', text: 'local text' },
+      { connectionId: 'conn-1', text: 'copied elsewhere' },
+    ]);
+  });
+
+  it('offers the clipboard on focus only for RDP and only while the tab is active', async () => {
+    lifecycle.readClipboard.mockResolvedValue('local text');
+    const view = render(<DesktopViewer {...viewerProps({ protocol: 'VNC' })} />);
+    await measure(800, 450);
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    view.rerender(<DesktopViewer {...viewerProps({ isActive: false })} />);
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(lifecycle.invoke.mock.calls.some(([name]) => name === 'desktop_set_clipboard')).toBe(false);
+  });
+
   it('does not steal focus from another tab and releases held keys on deactivation', async () => {
     const view = render(<DesktopViewer {...viewerProps({ isActive: false })} />);
     await measure(800, 450);

@@ -10,6 +10,7 @@ pub mod native_input;
 pub mod native_render;
 
 pub mod cert_store;
+mod clipboard;
 mod connect;
 pub mod diagnostics;
 pub(crate) mod display;
@@ -407,13 +408,16 @@ impl DesktopProtocol for RdpClient {
         Ok(())
     }
 
-    async fn set_clipboard(&self, _text: String) -> Result<()> {
-        // Honest failure instead of a silent no-op: CLIPRDR (RDP clipboard
-        // virtual channel) is not implemented yet, so a Ctrl+V in the viewer
-        // must surface as unsupported rather than pretend to succeed.
-        Err(anyhow::anyhow!(
-            "clipboard sync is not implemented for RDP yet (CLIPRDR virtual channel)"
-        ))
+    async fn set_clipboard(&self, text: String) -> Result<()> {
+        // Offered to the server by the session loop's clipboard channel; a
+        // server without clipboard redirection never asks for it.
+        anyhow::ensure!(
+            text.len() <= clipboard::MAX_TEXT_BYTES,
+            "clipboard text is too large for RDP"
+        );
+        self.input_tx
+            .send(InputCommand::Clipboard(text))
+            .map_err(|_| anyhow::anyhow!("RDP session is closed"))
     }
 
     fn desktop_size(&self) -> (u16, u16) {
@@ -551,6 +555,7 @@ mod e2e_tests {
             width: 1920,
             height: 1080,
             desktop_scale_factor: 100,
+            shared_folder: std::env::var("RDP_E2E_SHARED_FOLDER").ok(),
         }
     }
 

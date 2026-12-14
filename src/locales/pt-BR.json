@@ -297,7 +297,14 @@
       "h2560x1440": "2560×1440 (QHD)",
       "retina": "Retina (mais detalhes)",
       "balancedHint": "O modo automático equilibrado mantém o texto legível e limita a resolução a 1080p. Resoluções fixas são mantidas em tela cheia.",
-      "retinaHint": "Usa a densidade de pixels da sua tela e solicita a escala de texto correspondente ao Windows. Exige mais largura de banda e processamento, e depende do suporte do servidor."
+      "retinaHint": "Usa a densidade de pixels da sua tela e solicita a escala de texto correspondente ao Windows. Exige mais largura de banda e processamento, e depende do suporte do servidor.",
+      "sharedFolder": "Pasta compartilhada",
+      "sharedFolderNone": "Nenhuma",
+      "sharedFolderChoose": "Escolher…",
+      "sharedFolderStop": "Parar de compartilhar",
+      "sharedFolderPickFailed": "Não foi possível abrir o seletor de pastas",
+      "sharedFolderHint": "Aparece no Explorador de Arquivos do Windows como \\\\tsclient\\{{name}}. O computador remoto pode ler, alterar e excluir arquivos nesta pasta. Definido apenas neste computador.",
+      "sharedFolderNoneHint": "Escolha uma pasta para usar no computador remoto, como uma unidade de rede. Definido apenas neste computador."
     },
     "vnc": {
       "trueColor": "Cores reais (24 bits)",
@@ -2003,7 +2010,9 @@
     "permissionHint": "Se o macOS solicitar acesso à rede local, escolha Permitir. O R-Shell tentará novamente por até 30 segundos. Se a solicitação não aparecer, verifique o servidor e a conexão de rede.",
     "networkUnavailable": "O servidor continua inacessível. Para um servidor local ou uma VM, verifique Ajustes do Sistema → Privacidade e Segurança → Rede Local → r-shell e tente conectar novamente. Confira se o servidor está em execução e se o endereço, a VPN e a rota de rede estão corretos.",
     "cancelled": "Conexão cancelada.",
-    "cancelFailed": "Não foi possível cancelar a conexão."
+    "cancelFailed": "Não foi possível cancelar a conexão.",
+    "sharedFolderUnavailable": "Pasta compartilhada não encontrada",
+    "sharedFolderUnavailableDesc": "Conectado sem ela: {{path}} não é uma pasta neste computador."
   },
   "rdpSession": {
     "loggedOn": "Login concluído",

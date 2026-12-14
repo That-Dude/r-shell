@@ -8,6 +8,8 @@ import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
 import { ManagedKeyPicker } from './managed-key-picker';
 import { KeyPathInput } from './key-path-input';
+import { RdpSharedFolderField } from './rdp-shared-folder-field';
+import { SHARED_FOLDERS_SUPPORTED } from '@/lib/rdp-shared-folder';
 import { StoredSecretInput } from './stored-secret-input';
 import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
@@ -104,6 +106,8 @@ export interface ConnectionConfig extends SshExtendedOptions {
   domain?: string;
   rdpResolution?: '1024x768' | '1280x720' | '1920x1080' | '2560x1440' | 'fit' | 'retina';
   rdpScalingMode?: RdpScalingPreference;
+  /** RDP: local folder shared with the server; kept on this device only. */
+  rdpSharedFolder?: string;
   rdpLastScalingMode?: DesktopScalingMode;
 
   // VNC specific
@@ -743,6 +747,7 @@ export function ConnectionDialog({
             domain: config.domain,
             rdpResolution: config.rdpResolution,
             rdpScalingMode: config.rdpScalingMode,
+            rdpSharedFolder: config.rdpSharedFolder,
             vncColorDepth: config.vncColorDepth,
             lastConnected: new Date().toISOString(),
           });
@@ -785,6 +790,7 @@ export function ConnectionDialog({
             domain: config.domain,
             rdpResolution: config.rdpResolution,
             rdpScalingMode: config.rdpScalingMode,
+            rdpSharedFolder: config.rdpSharedFolder,
             vncColorDepth: config.vncColorDepth,
           });
         }
@@ -1042,6 +1048,7 @@ const handleCancelConnectionAttempt = async () => {
       domain: config.domain,
       rdpResolution: config.rdpResolution,
       rdpScalingMode: config.rdpScalingMode,
+      rdpSharedFolder: config.rdpSharedFolder,
       vncColorDepth: config.vncColorDepth,
     });
 
@@ -1327,6 +1334,12 @@ const handleCancelConnectionAttempt = async () => {
                         </SelectContent>
                       </Select>
                     </div>
+                    {SHARED_FOLDERS_SUPPORTED && (
+                      <RdpSharedFolderField
+                        value={config.rdpSharedFolder}
+                        onChange={(rdpSharedFolder) => updateConfig({ rdpSharedFolder })}
+                      />
+                    )}
                   </div>
                 )}
 

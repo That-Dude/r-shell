@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../locales/en.json';
 
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), info: vi.fn(), error: vi.fn(), dismiss: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), info: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock('@tauri-apps/api/core', async () => {
   const { ChannelStub } = await import('./helpers/tauri-channel-stub');
   return { invoke: mocks.invoke, Channel: ChannelStub };
 });
-vi.mock('../lib/notifications', () => ({ notify: { info: mocks.info, error: mocks.error } }));
+vi.mock('../lib/notifications', () => ({ notify: { info: mocks.info, error: mocks.error, warning: mocks.warning } }));
 vi.mock('sonner', () => ({ toast: { dismiss: mocks.dismiss } }));
 vi.mock('../lib/i18n', () => ({ default: { t: (key: string) => key } }));
 
@@ -102,5 +102,25 @@ describe('desktop connection permission UX', () => {
     expect(buildDesktopConnectRequest({
       ...source, protocol: 'RDP', proxyType: 'http', proxyHost: 'proxy.local', proxyPassword: 'proxy-pass',
     })).not.toHaveProperty('proxy_password');
+  });
+
+  it('sends the shared folder for RDP only', () => {
+    const source = { host: 'dc01', port: 3389, username: 'me', password: '', domain: '', rdpSharedFolder: '/Users/me/Downloads' };
+    expect(buildDesktopConnectRequest({ ...source, protocol: 'RDP' }).shared_folder).toBe('/Users/me/Downloads');
+    expect(buildDesktopConnectRequest({ ...source, protocol: 'VNC' }).shared_folder).toBeNull();
+    expect(buildDesktopConnectRequest({ ...source, protocol: 'RDP', rdpSharedFolder: '' }).shared_folder).toBeNull();
+  });
+
+  it('warns once connected when the shared folder was not found, and returns only the size', async () => {
+    const { result, resolve } = pendingConnect();
+    resolve({ width: 1280, height: 720, shared_folder_unavailable: true } as { width: number; height: number });
+    await expect(result).resolves.toEqual({ width: 1280, height: 720 });
+    expect(mocks.warning).toHaveBeenCalledWith('desktopConnect.sharedFolderUnavailable', expect.anything());
+
+    mocks.invoke.mockReset();
+    const second = pendingConnect();
+    second.resolve({ width: 800, height: 600 });
+    await second.result;
+    expect(mocks.warning).toHaveBeenCalledTimes(1);
   });
 });

@@ -54,6 +54,8 @@ export function DesktopViewer({
   const containerRef = useRef<HTMLDivElement>(null);
   const pressedKeysRef = useRef(new Map<string | number, number>());
   const queuedVncInputRef = useRef<(() => void)[] | null>(null);
+  /** RDP: the clipboard text both sides last agreed on, offered once. */
+  const sharedClipboardRef = useRef<string | null>(null);
   const pressedButtonsRef = useRef(new Set<number>());
   const lastPointerPositionRef = useRef({ x: 0, y: 0 });
 
@@ -226,6 +228,7 @@ export function DesktopViewer({
               if (info) setSessionInfo(info);
             } else if (msg.type === 'ClipboardUpdate' && msg.connection_id === connectionId && typeof msg.text === 'string') {
               // Write incoming remote clipboard text to local clipboard
+              sharedClipboardRef.current = msg.text;
               writeClipboardText(msg.text).catch(() => {
                 // Clipboard write denied — silently ignore
               });
@@ -486,6 +489,34 @@ export function DesktopViewer({
     forward();
     for (const inputEvent of queued) forwardInput(inputEvent);
   }, [connectionId, forwardInput, t]);
+
+  // RDP shares the clipboard both ways. Local text is offered whenever the
+  // desktop takes focus, since a copy happens in another app or tab: RDP
+  // keystrokes can bypass this view (macOS keyboard capture), so a paste
+  // cannot be intercepted the way VNC's is. The server fetches the text
+  // only when a remote application pastes.
+  const offerLocalClipboard = useCallback(async () => {
+    if (!isRdp || !isConnected || sessionMissing || isPoppedOut) return;
+    const text = await readClipboardText().catch(() => '');
+    if (!text || text === sharedClipboardRef.current) return;
+    sharedClipboardRef.current = text;
+    await invoke('desktop_set_clipboard', { connectionId, text }).catch((error: unknown) => {
+      sharedClipboardRef.current = null;
+      console.warn('[desktop-viewer] RDP clipboard offer failed:', error);
+    });
+  }, [connectionId, isConnected, isPoppedOut, isRdp, sessionMissing]);
+
+  // A new session starts with an empty remote clipboard.
+  useEffect(() => { sharedClipboardRef.current = null; }, [connectionId, isConnected]);
+
+  useEffect(() => {
+    if (!isActive) return;
+    const onWindowFocus = () => {
+      if (document.activeElement === containerRef.current) void offerLocalClipboard();
+    };
+    window.addEventListener('focus', onWindowFocus);
+    return () => window.removeEventListener('focus', onWindowFocus);
+  }, [isActive, offerLocalClipboard]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (!isConnected || !isActive || isFromInteractiveControl(e)) return;
@@ -825,6 +856,7 @@ export function DesktopViewer({
       onKeyDown={handleKeyDown}
       onKeyUp={handleKeyUp}
       onBlur={handleBlur}
+      onFocus={(e) => { if (e.target === e.currentTarget) void offerLocalClipboard(); }}
       onMouseDown={handleContainerMouseDown}
       onMouseMove={handleContainerMouseMove}
       onWheel={handleContainerWheel}

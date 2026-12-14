@@ -296,7 +296,14 @@
       "h2560x1440": "2560×1440 (QHD)",
       "retina": "Retina (high detail)",
       "balancedHint": "Balanced Auto keeps text readable and limits resolution to 1080p. Fixed sizes stay unchanged in full screen.",
-      "retinaHint": "Uses your display’s pixel density and requests matching Windows text scaling. Requires more bandwidth and processing; server support may vary."
+      "retinaHint": "Uses your display’s pixel density and requests matching Windows text scaling. Requires more bandwidth and processing; server support may vary.",
+      "sharedFolder": "Shared folder",
+      "sharedFolderNone": "None",
+      "sharedFolderChoose": "Choose…",
+      "sharedFolderStop": "Stop sharing",
+      "sharedFolderPickFailed": "Could not open the folder picker",
+      "sharedFolderHint": "Shown in Windows File Explorer as \\\\tsclient\\{{name}}. The remote computer can read, change and delete files in this folder. Set on this computer only.",
+      "sharedFolderNoneHint": "Choose a folder to use from the remote computer, like a network drive. Set on this computer only."
     },
     "vnc": {
       "trueColor": "True Color (24-bit)",
@@ -1968,7 +1975,9 @@
     "permissionHint": "If macOS asks for Local Network access, choose Allow. R-Shell will retry for up to 30 seconds. If no prompt appears, check the server and your network connection.",
     "networkUnavailable": "The server is still unreachable. For a local server or VM, check System Settings → Privacy & Security → Local Network → r-shell, then try Connect again. Also check that the server is running and the address, VPN, and network route are correct.",
     "cancelled": "Connection cancelled.",
-    "cancelFailed": "Could not cancel the connection."
+    "cancelFailed": "Could not cancel the connection.",
+    "sharedFolderUnavailable": "Shared folder not found",
+    "sharedFolderUnavailableDesc": "Connected without it: {{path}} is not a folder on this computer."
   },
   "rdpSession": {
     "loggedOn": "Signed in",
