@@ -1202,6 +1202,8 @@
     "duplicate": "Duplicate Connection",
     "copySuffix": " (Copy)",
     "confirmDelete": "Are you sure you want to delete \"{{name}}\"?",
+    "deleteConnectionTitle": "Delete Connection?",
+    "deleteConnectionDesc": "Delete the connection \"{{name}}\"? Its saved settings and credentials are removed. This cannot be undone.",
     "folder": {
       "allConnections": "All Connections",
       "newFolder": "New Folder",
@@ -2868,5 +2870,8 @@
       "APP_LOCK_MISMATCH": "The new passwords do not match.",
       "unknown": "Something went wrong. Try again."
     }
+  },
+  "typedDelete": {
+    "label": "Type \"{{name}}\" (or its first {{chars}} characters) to confirm"
   }
 }

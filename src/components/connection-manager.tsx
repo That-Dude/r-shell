@@ -24,18 +24,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from './ui/dialog';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from './ui/alert-dialog';
 import { ConnectionStorageManager, getStorageCorruption } from '../lib/connection-storage';
 import { SshConfigImportDialog } from './ssh-config-import-dialog';
+import { TypedDeleteDialog } from './typed-delete-dialog';
 import { ConnectionNotes } from './connection-notes';
 import {
   applyCollapsedState,
@@ -165,6 +156,7 @@ export function ConnectionManager({
   const [newFolderParentPath, setNewFolderParentPath] = useState<string | undefined>(undefined);
   const [deleteFolderDialogOpen, setDeleteFolderDialogOpen] = useState(false);
   const [folderToDelete, setFolderToDelete] = useState<{ path: string; name: string } | null>(null);
+  const [connectionToDelete, setConnectionToDelete] = useState<{ id: string; name: string } | null>(null);
   const [renameFolderDialogOpen, setRenameFolderDialogOpen] = useState(false);
   const [folderToRename, setFolderToRename] = useState<{ path: string; name: string; parentPath?: string } | null>(null);
   const [renameFolderNewName, setRenameFolderNewName] = useState('');
@@ -879,7 +871,7 @@ export function ConnectionManager({
               </ContextMenuItem>
               <ContextMenuSeparator />
               <ContextMenuItem
-                onClick={() => handleDelete(node.id)}
+                onClick={() => setConnectionToDelete({ id: node.id, name: node.name })}
                 className="text-destructive"
               >
                 <Trash2 className="w-4 h-4 mr-2" />
@@ -1231,23 +1223,25 @@ export function ConnectionManager({
       </DialogContent>
     </Dialog>
     
-    {/* Delete Folder Confirmation Dialog */}
-    <AlertDialog open={deleteFolderDialogOpen} onOpenChange={setDeleteFolderDialogOpen}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('connectionManager.deleteFolderTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {t('connectionManager.deleteFolderDesc', { name: folderToDelete?.name })}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
-          <AlertDialogAction onClick={handleDeleteFolder} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-            {t('connectionManager.delete')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    {/* Delete confirmations: the name must be typed first. */}
+    <TypedDeleteDialog
+      open={connectionToDelete !== null}
+      onOpenChange={open => { if (!open) setConnectionToDelete(null); }}
+      title={t('connectionManager.deleteConnectionTitle')}
+      description={t('connectionManager.deleteConnectionDesc', { name: connectionToDelete?.name ?? '' })}
+      name={connectionToDelete?.name ?? ''}
+      confirmLabel={t('connectionManager.delete')}
+      onConfirm={() => { if (connectionToDelete) handleDelete(connectionToDelete.id); }}
+    />
+    <TypedDeleteDialog
+      open={deleteFolderDialogOpen}
+      onOpenChange={setDeleteFolderDialogOpen}
+      title={t('connectionManager.deleteFolderTitle')}
+      description={t('connectionManager.deleteFolderDesc', { name: folderToDelete?.name ?? '' })}
+      name={folderToDelete?.name ?? ''}
+      confirmLabel={t('connectionManager.folder.deleteFolder')}
+      onConfirm={handleDeleteFolder}
+    />
     
     {/* Rename Folder Dialog */}
     <Dialog open={renameFolderDialogOpen} onOpenChange={setRenameFolderDialogOpen}>

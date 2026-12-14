@@ -1223,6 +1223,8 @@
     "duplicate": "Duplicar conexão",
     "copySuffix": " (cópia)",
     "confirmDelete": "Quer excluir “{{name}}”?",
+    "deleteConnectionTitle": "Excluir conexão?",
+    "deleteConnectionDesc": "Excluir a conexão \"{{name}}\"? As configurações e credenciais salvas serão removidas. Esta ação não pode ser desfeita.",
     "folder": {
       "allConnections": "Todas as conexões",
       "newFolder": "Nova pasta",
@@ -2918,5 +2920,8 @@
       "APP_LOCK_MISMATCH": "As novas senhas não coincidem.",
       "unknown": "Algo deu errado. Tente novamente."
     }
+  },
+  "typedDelete": {
+    "label": "Digite \"{{name}}\" (ou os primeiros {{chars}} caracteres) para confirmar"
   }
 }

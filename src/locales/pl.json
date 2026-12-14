@@ -1244,6 +1244,8 @@
     "duplicate": "Powiel połączenie",
     "copySuffix": " (kopia)",
     "confirmDelete": "Czy na pewno usunąć \"{{name}}\"?",
+    "deleteConnectionTitle": "Usunąć połączenie?",
+    "deleteConnectionDesc": "Usunąć połączenie „{{name}}”? Jego zapisane ustawienia i dane logowania zostaną usunięte. Tej operacji nie można cofnąć.",
     "folder": {
       "allConnections": "Wszystkie połączenia",
       "newFolder": "Nowy folder",
@@ -2956,5 +2958,8 @@
       "APP_LOCK_MISMATCH": "Nowe hasła nie są takie same.",
       "unknown": "Coś poszło nie tak. Spróbuj ponownie."
     }
+  },
+  "typedDelete": {
+    "label": "Wpisz „{{name}}” (lub jego pierwsze {{chars}} znaki), aby potwierdzić"
   }
 }

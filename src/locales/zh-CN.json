@@ -1200,6 +1200,8 @@
     "duplicate": "复制连接",
     "copySuffix": "（副本）",
     "confirmDelete": "确定要删除 \"{{name}}\" 吗？",
+    "deleteConnectionTitle": "删除连接？",
+    "deleteConnectionDesc": "删除连接“{{name}}”？其保存的设置和凭据将被移除。此操作无法撤销。",
     "folder": {
       "allConnections": "所有连接",
       "newFolder": "新建文件夹",
@@ -2847,5 +2849,8 @@
       "APP_LOCK_MISMATCH": "两次输入的新密码不一致。",
       "unknown": "出现问题，请重试。"
     }
+  },
+  "typedDelete": {
+    "label": "输入“{{name}}”（或其前 {{chars}} 个字符）以确认"
   }
 }
