@@ -19,7 +19,7 @@ import { SessionMonitors } from './components/session-monitors';
 import type { MonitorColumns } from './lib/monitor-config';
 import { LogMonitor } from './components/log-monitor';
 import { PortForwardingPanel } from './components/port-forwarding-panel';
-import { initSocksProxyStore, savedProxiesFor, startSocksProxy, targetOf } from './lib/socks-proxy-store';
+import { initSocksProxyStore, savedProxiesFor, startSocksProxy, stopProxiesOf, targetOf } from './lib/socks-proxy-store';
 import { useSavedPortForwards } from './lib/use-saved-port-forwards';
 import type { PortForward } from './lib/ssh-options';
 import { StatusBar } from './components/status-bar';
@@ -430,7 +430,11 @@ function AppContent() {
     // Editors share their source connection. Only its last user may
     // disconnect it, including a detached terminal or a file browser.
     const connectionId = tab.editorConnectionId ?? tab.id;
-    if (tab.tabType !== 'editor') cancelPendingTerminalConnect(tab);
+    if (tab.tabType !== 'editor') {
+      cancelPendingTerminalConnect(tab);
+      // The tab's forwards end with it, even if an editor keeps the session.
+      void stopProxiesOf(tab.id);
+    }
     if (released.has(connectionId)
       || remainingTabs.some(item => item.id === connectionId || item.editorConnectionId === connectionId)
       || detachedSessions.some(session => session.connectionId === connectionId)

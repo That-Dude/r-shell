@@ -7,6 +7,7 @@ import {
   savedProxiesFor,
   SOCKS_PROXY_STATE_KEY,
   socksProxyId,
+  stopProxiesOf,
   type SocksProxyInfo,
 } from '../lib/socks-proxy-store';
 
@@ -227,6 +228,20 @@ describe('socks-proxy-store persistence', () => {
   it('uses a stable proxy id per connection and port', () => {
     expect(socksProxyId('tab-1', 1080)).toBe('socks-tab-1:1080');
     expect(socksProxyId('tab-1', 1080)).toBe(socksProxyId('tab-1', 1080));
+  });
+
+  it('stopProxiesOf stops only the forwards and proxies of one connection', async () => {
+    pushList([
+      proxy(),
+      proxy({ proxy_id: 'fwd-tab-1:8080', bind_port: 8080, target_host: '10.0.0.5', target_port: 80 }),
+      proxy({ proxy_id: 'socks-tab-2:1081', connection_id: 'tab-2', bind_port: 1081 }),
+    ]);
+    mocks.invoke.mockResolvedValue({ success: true });
+    await stopProxiesOf('tab-1');
+    const stopped = mocks.invoke.mock.calls
+      .filter(([command]) => command === 'stop_socks_proxy')
+      .map(([, args]) => (args as { proxyId: string }).proxyId);
+    expect(stopped.sort()).toEqual(['fwd-tab-1:8080', 'socks-tab-1:1080']);
   });
 
   it('savedProxiesFor ignores malformed saved data', () => {

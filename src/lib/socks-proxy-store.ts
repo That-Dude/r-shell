@@ -45,6 +45,8 @@ const listeners = new Set<() => void>();
 let initPromise: Promise<void> | null = null;
 
 function setList(next: SocksProxyInfo[], persist: boolean): void {
+  // Only a real list replaces the mirror; anything else means "none".
+  if (!Array.isArray(next)) next = [];
   currentList = next;
   // Quota errors in private modes are non-fatal; the in-memory list still
   // updates and the next change retries the write.
@@ -182,6 +184,17 @@ export async function stopSocksProxy(proxyId: string): Promise<{ ok: boolean; er
   } catch (e) {
     return { ok: false, error: String(e) };
   }
+}
+
+/**
+ * Stop every forward and SOCKS proxy a connection owns. Closing a tab calls
+ * this even when its SSH session stays open for an editor, so no local port
+ * outlives the tab.
+ */
+export async function stopProxiesOf(connectionId: string): Promise<unknown> {
+  return Promise.all(currentList
+    .filter((p) => p.connection_id === connectionId)
+    .map((p) => stopSocksProxy(p.proxy_id)));
 }
 
 /** The proxies running right now, for callers outside React. */

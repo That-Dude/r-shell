@@ -41,6 +41,9 @@ const lifecycle = vi.hoisted(() => ({
   dialogOpenLog: [] as boolean[],
   eventHandlers: new Map<string, (event: { payload?: unknown }) => void>(),
   callbacks: {} as TerminalCallbacks,
+  // The proxy store subscribes once per module load, so its handler is kept
+  // across tests instead of being cleared with the others.
+  socksHandler: null as null | ((event: { payload?: unknown }) => void),
 }));
 
 // Assigned in beforeEach; the mocked provider reads it at render time.
@@ -182,6 +185,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (event: string, handler: (e: { payload?: unknown }) => void) => {
     lifecycle.eventHandlers.set(event, handler);
+    if (event === 'socks-proxies-changed') lifecycle.socksHandler = handler;
     return vi.fn();
   }),
 }));
@@ -571,6 +575,50 @@ describe('closing a pending tab while its connect is in flight', () => {
     });
 
     expect(disconnects).toEqual(remainingKind === 'none' ? [{ connection_id: 'ssh-owner' }] : []);
+  });
+
+  it('stops a closed tab\'s port forwards even while an editor keeps its SSH session', async () => {
+    // An editor window still uses the session, so closing the tab skips
+    // ssh_disconnect. The tab's forwards must stop anyway.
+    localStorage.setItem(
+      'r-shell-open-editors',
+      JSON.stringify([{ connectionId: 'ssh-1', filePath: '/etc/hosts', fileName: 'hosts' }]),
+    );
+    mockState = {
+      groups: {
+        'group-1': {
+          id: 'group-1',
+          tabs: [{
+            id: 'ssh-1', name: 'Shell', tabType: 'terminal', protocol: 'SSH',
+            connectionStatus: 'connected', reconnectCount: 0,
+          }],
+          activeTabId: 'ssh-1',
+        },
+      },
+      activeGroupId: 'group-1',
+      gridLayout: { type: 'leaf', groupId: 'group-1' },
+      nextGroupId: 2,
+      tabToGroupMap: { 'ssh-1': 'group-1' },
+    };
+    const forward = (connection_id: string, port: number) => ({
+      proxy_id: `fwd-${connection_id}:${port}`, connection_id,
+      bind_address: '127.0.0.1', bind_port: port, target_host: '10.0.0.5', target_port: 80,
+    });
+    lifecycle.invoke.mockImplementation(async (command: string) => {
+      if (command === 'get_system_locale') return 'en-US';
+      if (command === 'list_socks_proxies') return [];
+      return { success: true };
+    });
+    render(<App />);
+    await vi.waitFor(() => expect(lifecycle.socksHandler).not.toBeNull());
+    act(() => lifecycle.socksHandler!({ payload: [forward('ssh-1', 8080), forward('other-tab', 9090)] }));
+
+    await act(async () => { await lifecycle.callbacks.onCloseTab?.('ssh-1'); });
+
+    const calls = lifecycle.invoke.mock.calls;
+    expect(calls).toContainEqual(['stop_socks_proxy', { proxyId: 'fwd-ssh-1:8080' }]);
+    expect(calls).not.toContainEqual(['stop_socks_proxy', { proxyId: 'fwd-other-tab:9090' }]);
+    expect(calls.some(([command]) => command === 'ssh_disconnect')).toBe(false);
   });
 
   it('migrates legacy windows into tabs and keeps SSH alive until the last editor closes', async () => {

@@ -388,6 +388,10 @@ impl ConnectionManager {
     }
 
     pub async fn close_connection(&self, connection_id: &str) -> Result<()> {
+        // Port forwards and SOCKS proxies stop first, before anything below
+        // can wait on a lock or return early with an error: a closed
+        // connection must never leave a local port listening.
+        self.cleanup_socks_proxies(connection_id).await;
         self.cancel_pending_connection(connection_id).await;
         // Transfers on this connection must stop first: an engine parked on a
         // stalled request otherwise lingers until the per-request timeout,
@@ -418,7 +422,7 @@ impl ConnectionManager {
         }
         // Clean up cached OS info for this connection
         self.os_info_cache.remove(connection_id).await;
-        // Clean up SOCKS proxies for this connection
+        // Again, for a proxy started while the connection was still listed.
         self.cleanup_socks_proxies(connection_id).await;
         Ok(())
     }
